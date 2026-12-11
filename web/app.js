@@ -212,7 +212,16 @@
         method: 'POST', headers: { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json', 'Content-Type': 'application/json' },
         body: JSON.stringify({ ref: LS.get('ghRef', 'main') }),
       });
-      if (r.status !== 204) throw new Error(r.status === 401 || r.status === 403 ? 'GitHub anahtarı geçersiz ya da yetkisiz' : r.status === 404 ? 'Depo ya da iş akışı bulunamadı' : `GitHub yanıtı ${r.status}`);
+      if (r.status !== 204) {
+        let gh = '';
+        try { gh = (await r.json()).message || ''; } catch { /* gövde yok */ }
+        const why = r.status === 401 ? 'Anahtar tanınmadı: yanlış ya da eksik kopyalanmış, silinmiş veya süresi dolmuş olabilir'
+          : r.status === 403 ? 'Anahtarın izni yetmiyor: Repository permissions → Actions “Read and write” olmalı ve resmi-akis deposu seçilmiş olmalı'
+          : r.status === 404 ? 'Depo bulunamadı ya da anahtar bu depoyu göremiyor: depo adını ve “Only select repositories” seçimini kontrol edin'
+          : r.status === 422 ? 'İş akışı elle başlatılamadı (dal adı main olmalı)'
+          : `GitHub yanıtı ${r.status}`;
+        throw Object.assign(new Error(why), { gh, status: r.status });
+      }
       toast('Tarama başlatıldı, 1–3 dakika içinde akışa düşer');
       const before = S.generated, t0 = Date.now();
       const poll = async () => {
@@ -221,7 +230,12 @@
         setTimeout(poll, 15000);
       };
       setTimeout(poll, 30000);
-    } catch (e) { btn.classList.remove('spin'); toast(e.message); }
+    } catch (e) {
+      btn.classList.remove('spin');
+      if (!e.status) { toast(e.message); return; }
+      openDialog(`<h3>Tarama başlatılamadı</h3><p><b>${esc(e.message)}</b></p><p>GitHub’ın yanıtı: HTTP ${esc(e.status)}${e.gh ? ` · “${esc(e.gh)}”` : ''}</p><p>Kullanılan depo: <b>${esc(repo)}</b> · anahtar ${esc(token.slice(0, 11))}… (${token.length} karakter)</p><div class="row end"><button type="button" class="btn ghost" id="scanSettings">Ayarları aç</button><button class="btn" value="close">Kapat</button></div>`);
+      $('#scanSettings').onclick = settingsDialog;
+    }
   }
 
   const fmtK = (n) => n >= 1e6 ? (n / 1e6).toFixed(1).replace('.0', '') + ' Mn' : n >= 1000 ? Math.round(n / 1000) + ' B' : String(n);
