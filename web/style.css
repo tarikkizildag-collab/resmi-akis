@@ -49,19 +49,21 @@ h1,h2,h3,.brand,.time,.num{font-family:"Schibsted Grotesk",Inter,system-ui,sans-
 .icon-btn.on{background:var(--ink);color:var(--bg)}
 .badge{position:absolute;top:2px;right:2px;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--red);color:#fff;font:700 11px/18px Inter,sans-serif;border:2px solid var(--bg);box-sizing:content-box}
 
-/* ---------- son dakika bandı */
-.ticker{grid-area:tk;display:flex;align-items:stretch;height:36px;background:var(--ink);color:var(--bg);overflow:hidden;z-index:20}
-.tk-label{display:flex;align-items:center;padding:0 14px 0 max(18px,env(safe-area-inset-left));background:var(--red);color:#fff;font:800 12px/1 "Schibsted Grotesk",sans-serif;letter-spacing:.06em;white-space:nowrap;position:relative}
-.tk-label::after{content:"";position:absolute;right:-10px;top:0;border-left:10px solid var(--red);border-top:18px solid transparent;border-bottom:18px solid transparent}
-.tk-viewport{flex:1;overflow:hidden;mask-image:linear-gradient(90deg,transparent,#000 24px,#000 calc(100% - 40px),transparent)}
-.tk-track{display:inline-flex;gap:40px;align-items:center;height:100%;padding-left:28px;white-space:nowrap;animation:tick var(--tkdur,80s) linear infinite}
-.ticker:hover .tk-track{animation-play-state:paused}
-.tk-track a{display:inline-flex;gap:9px;align-items:center;text-decoration:none;font-size:13.5px;color:var(--bg)}
-.tk-track a:hover{text-decoration:underline}
-.tk-track b{font:700 13px "Schibsted Grotesk",sans-serif;color:color-mix(in srgb,var(--bg) 62%,transparent);font-variant-numeric:tabular-nums}
-.tk-track i{font-style:normal;font-weight:600;color:#ff8a95}
-@keyframes tick{from{transform:translateX(0)}to{transform:translateX(-50%)}}
-@media (prefers-reduced-motion:reduce){.tk-viewport{overflow-x:auto}}
+/* ---------- son dakika bandı (TV tarzı kayan yazı) */
+.ticker{grid-area:tk;display:flex;align-items:stretch;height:44px;background:#0d0e10;color:#fff;overflow:hidden;z-index:20;border-bottom:2px solid var(--red)}
+.tk-label{display:flex;align-items:center;gap:8px;padding:0 18px 0 max(18px,env(safe-area-inset-left));background:var(--red);color:#fff;font:800 14px/1 "Schibsted Grotesk",sans-serif;letter-spacing:.05em;white-space:nowrap;position:relative;z-index:2}
+.tk-label::before{content:"";width:8px;height:8px;border-radius:50%;background:#fff;animation:blink 1.2s steps(2,start) infinite}
+.tk-label::after{content:"";position:absolute;right:-14px;top:0;border-left:14px solid var(--red);border-top:22px solid transparent;border-bottom:22px solid transparent}
+@keyframes blink{to{visibility:hidden}}
+.tk-viewport{flex:1;overflow:hidden;position:relative;mask-image:linear-gradient(90deg,transparent,#000 30px,#000 calc(100% - 60px),transparent)}
+.tk-track{position:absolute;left:0;top:0;bottom:0;display:flex;align-items:center;white-space:nowrap;will-change:transform;transform:translate3d(0,0,0)}
+.tk-track a{display:inline-flex;gap:10px;align-items:center;padding:0 26px 0 0;text-decoration:none;font:500 15.5px/1 Inter,sans-serif;color:#fff}
+.tk-track a::after{content:"";width:7px;height:7px;background:var(--red);transform:rotate(45deg);margin-left:26px;flex:none}
+.tk-track a:hover{color:#ffd6da}
+.tk-track b{font:700 14px "Schibsted Grotesk",sans-serif;color:#ffb3ba;font-variant-numeric:tabular-nums}
+.tk-track .s{font:700 13px/1 Inter,sans-serif;color:#fff;opacity:.72;text-transform:uppercase;letter-spacing:.03em}
+.tk-track i{font-style:normal;font:800 11px/18px Inter,sans-serif;padding:0 6px;border-radius:3px;background:var(--red);color:#fff;letter-spacing:.04em}
+@media (max-width:759px){.ticker{height:38px}.tk-label{font-size:12px;padding:0 12px 0 10px}.tk-track a{font-size:14px}}
 
 /* ---------- sol menü */
 .nav{grid-area:nav;display:flex;flex-direction:column;min-height:0;border-right:1px solid var(--rule);background:var(--bg)}

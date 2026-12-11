@@ -186,19 +186,45 @@
     }).join('');
   }
 
+  // TV tarzı kayan yazı: sabit hız (piksel/sn), kesintisiz döngü, üzerine gelince durur.
+  // Kullanıcının istediği bir haber aracı olduğundan "hareketi azalt" ayarından muaftır; yalnızca hız yarıya iner.
+  const TK = { x: 0, w: 0, last: 0, paused: false, speed: 80 };
   function renderTicker() {
     const since = new Date(Date.now() - 12 * 3600e3).toISOString();
-    let list = S.items.filter((i) => i.p >= 1 && i.ts >= since && visibleBase(i) && i.c !== 'trend').slice(0, 12);
-    if (list.length < 4) list = S.items.filter((i) => visibleBase(i) && i.c !== 'trend').slice(0, 10);
-    const html = list.map((i) => `<a href="${esc(i.url)}" target="_blank" rel="noopener"><b>${fmtTime(i.ts)}</b>${i.p === 2 ? '<i>ACİL</i>' : ''}${esc(SRC[i.s]?.name || '')}: ${esc(i.title.slice(0, 120))}</a>`).join('');
+    let list = S.items.filter((i) => i.p >= 1 && i.ts >= since && visibleBase(i) && i.c !== 'trend').slice(0, 14);
+    if (list.length < 5) list = S.items.filter((i) => visibleBase(i) && i.c !== 'trend').slice(0, 12);
     const track = $('#tkTrack');
     const sig = list.map((i) => i.id).join('|');
-    if (track.dataset.sig === sig) return;
-    track.dataset.sig = sig;
-    track.innerHTML = html + html;
-    track.style.setProperty('--tkdur', Math.max(40, list.length * 9) + 's');
     $('#ticker').hidden = !list.length;
+    if (!list.length || track.dataset.sig === sig) return;
+    track.dataset.sig = sig;
+    const one = list.map((i) => `<a href="${esc(i.url)}" target="_blank" rel="noopener"><b>${fmtTime(i.ts)}</b>${i.p === 2 ? '<i>ACİL</i>' : ''}<span class="s">${esc(SRC[i.s]?.name || '')}</span>${esc(i.title.slice(0, 140))}</a>`).join('');
+    track.innerHTML = `<span class="tk-set">${one}</span>`;
+    const set = track.firstElementChild;
+    set.style.display = 'inline-flex';
+    TK.w = set.getBoundingClientRect().width || 1;
+    const vw = $('.tk-viewport').getBoundingClientRect().width;
+    const copies = Math.max(2, Math.ceil(vw / TK.w) + 1);
+    track.innerHTML = Array.from({ length: copies }, () => `<span class="tk-set" style="display:inline-flex">${one}</span>`).join('');
+    if (TK.x <= -TK.w) TK.x = 0;
   }
+  function tickLoop(t) {
+    if (TK.last && !TK.paused && !document.hidden && TK.w > 1) {
+      const dt = Math.min(0.1, (t - TK.last) / 1000);
+      const slow = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0.5 : 1;
+      TK.x -= TK.speed * slow * dt;
+      if (TK.x <= -TK.w) TK.x += TK.w;
+      $('#tkTrack').style.transform = `translate3d(${TK.x.toFixed(1)}px,0,0)`;
+    }
+    TK.last = t;
+    requestAnimationFrame(tickLoop);
+  }
+  requestAnimationFrame(tickLoop);
+  $('#ticker').addEventListener('mouseenter', () => (TK.paused = true));
+  $('#ticker').addEventListener('mouseleave', () => (TK.paused = false));
+  $('#ticker').addEventListener('focusin', () => (TK.paused = true));
+  $('#ticker').addEventListener('focusout', () => (TK.paused = false));
+  window.addEventListener('resize', () => { $('#tkTrack').dataset.sig = ''; renderTicker(); });
 
   function healthState(s) {
     if (!s.enabled) return 'off';
