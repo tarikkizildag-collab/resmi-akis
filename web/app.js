@@ -1,4 +1,4 @@
-/* Resmî Akış — istemci. Veri: data/config.json, data/latest.json, data/meta.json, data/archive/*.json */
+/* Resmî Akış — istemci (v2). Veri: data/config.json, data/latest.json, data/meta.json, data/archive/*.json */
 {
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -11,46 +11,53 @@
   const norm = (s) => String(s ?? '').toLocaleLowerCase('tr-TR').replace(/[çğıöşüâîû]/g, (c) => TRM[c]).normalize('NFD').replace(/[̀-ͯ]/g, '');
   const PRI = ['Normal', 'Önemli', 'Acil'];
   const DATA = 'data/';
+  const POLL_MS = 30000;
+  const SCAN_EVERY_MIN = 10;
 
   const S = {
-    cfg: { categories: [], sources: [], team: [], keepHours: 72 },
+    cfg: { categories: [], sources: [], team: [], accounts: [], keepHours: 72 },
     items: [], byId: new Map(), arch: [], trends: {}, health: {}, generated: null,
-    view: LS.get('view', 'all'), range: LS.get('range', '72'), from: null, to: null,
+    view: LS.get('view', 'all'), page: 'feed', range: LS.get('range', '72'), from: null, to: null,
     minPri: LS.get('minPri', 0), unreadOnly: false, showLow: LS.get('showLow', false), q: '',
     read: new Set(LS.get('read', [])), done: new Set(LS.get('done', [])),
     custom: LS.get('views', []), muted: new Set(LS.get('muted', [])),
     colmode: LS.get('colmode', false), colViews: LS.get('colViews', null),
     notif: LS.get('notif', { enabled: false, sound: true, minPri: 1, views: ['all'] }),
     team: LS.get('team', []), theme: LS.get('theme', ''),
-    fresh: new Set(), pending: [], limit: 150, tab: 'feed', loadedAt: Date.now(),
+    pendingSources: LS.get('pendingSources', []),
+    fresh: new Set(), arrived: new Set(), pending: [], limit: 150, srcFilter: 'all', srcQ: '',
   };
-  const catById = () => Object.fromEntries(S.cfg.categories.map((c) => [c.id, c]));
-  const srcById = () => Object.fromEntries(S.cfg.sources.map((s) => [s.id, s]));
   let CAT = {}, SRC = {};
+  const indexCfg = () => {
+    CAT = Object.fromEntries(S.cfg.categories.map((c) => [c.id, c]));
+    SRC = Object.fromEntries(S.cfg.sources.map((s) => [s.id, s]));
+  };
+  const initials = (name = '') => {
+    const w = String(name).replace(/[—–(),.:'’"]/g, ' ').split(/\s+/).filter((x) => x && !/^(ve|ile|de|da|bak\.?|t\.c\.?)$/i.test(x));
+    return ((w[0]?.[0] || '?') + (w[1]?.[0] || '')).toLocaleUpperCase('tr-TR');
+  };
 
-  // ------------------------------------------------------------ görünümler (ekranlar)
+  // ------------------------------------------------------------ ekranlar
   function builtinViews() {
     return [
-      { id: 'all', name: 'Tüm akış', builtin: true },
-      { id: 'hot', name: 'Acil & önemli', minPri: 1, builtin: true, color: 'var(--red)' },
-      ...S.cfg.categories.map((c) => ({ id: 'cat-' + c.id, name: c.label, cats: [c.id], color: c.color, builtin: true })),
+      { id: 'all', name: 'Tüm akış', builtin: true, icon: 'all' },
+      { id: 'hot', name: 'Acil ve önemli', minPri: 1, builtin: true, icon: 'hot', color: 'var(--red)' },
+      ...S.cfg.categories.map((c) => ({ id: 'cat-' + c.id, name: c.label, cats: [c.id], color: c.color, builtin: true, desk: true })),
+      ...(S.cfg.accounts || []).map((g) => ({ id: 'acc-' + g.id, name: g.name, srcs: ['x-hesaplar'], kw: g.accounts.filter((a) => a.x).map((a) => '@' + a.x), builtin: true, follow: true, color: CAT[g.cat]?.color })),
     ];
   }
   const allViews = () => [...builtinViews(), ...S.custom];
   const viewById = (id) => allViews().find((v) => v.id === id) || allViews()[0];
+  const textOf = (it) => it._n || (it._n = norm(`${it.title} ${it.sum || ''} ${(it.tags || []).join(' ')} ${SRC[it.s]?.name || ''}`));
 
   function matchView(v, it) {
     const cats = v.cats || [], srcs = v.srcs || [];
     if ((cats.length || srcs.length) && !(cats.includes(it.c) || srcs.includes(it.s))) return false;
     if (v.minPri && it.p < v.minPri) return false;
-    if (v.kw?.length || v.ex?.length) {
-      const t = it._n || (it._n = norm(`${it.title} ${it.sum || ''} ${(it.tags || []).join(' ')} ${SRC[it.s]?.name || ''}`));
-      if (v.kw?.length && !v.kw.some((k) => t.includes(norm(k)))) return false;
-      if (v.ex?.some((k) => t.includes(norm(k)))) return false;
-    }
+    if (v.kw?.length && !v.kw.some((k) => textOf(it).includes(norm(k)))) return false;
+    if (v.ex?.some((k) => textOf(it).includes(norm(k)))) return false;
     return true;
   }
-
   function parseQuery(q) {
     const inc = [], exc = [];
     for (const m of q.matchAll(/(-?)"([^"]+)"|(-?)(\S+)/g)) {
@@ -61,30 +68,23 @@
     }
     return { inc, exc };
   }
-
   function rangeBounds() {
     if (S.range === 'custom' && S.from) return [S.from, S.to || new Date(Date.now() + 3600e3)];
-    const h = +S.range || 72;
-    return [new Date(Date.now() - h * 3600e3), new Date(Date.now() + 3600e3)];
+    return [new Date(Date.now() - (+S.range || 72) * 3600e3), new Date(Date.now() + 3600e3)];
   }
-
-  function filtered(view, { ignorePri = false } = {}) {
+  const visibleBase = (it) => !S.muted.has(it.s) && (!it.low || S.showLow);
+  function filtered(view) {
     const [a, b] = rangeBounds();
     const A = a.toISOString(), B = b.toISOString();
     const { inc, exc } = parseQuery(S.q);
     const pool = S.range === 'custom' && S.arch.length ? mergeArch() : S.items;
     return pool.filter((it) => {
-      if (it.ts < A || it.ts > B) return false;
-      if (S.muted.has(it.s)) return false;
-      if (it.low && !S.showLow) return false;
-      if (!ignorePri && it.p < S.minPri) return false;
+      if (it.ts < A || it.ts > B || !visibleBase(it)) return false;
+      if (it.p < S.minPri) return false;
       if (S.unreadOnly && S.read.has(it.id)) return false;
       if (!matchView(view, it)) return false;
-      if (inc.length || exc.length) {
-        const t = it._n || (it._n = norm(`${it.title} ${it.sum || ''} ${(it.tags || []).join(' ')} ${SRC[it.s]?.name || ''}`));
-        if (!inc.every((w) => t.includes(w))) return false;
-        if (exc.some((w) => t.includes(w))) return false;
-      }
+      if (inc.length && !inc.every((w) => textOf(it).includes(w))) return false;
+      if (exc.length && exc.some((w) => textOf(it).includes(w))) return false;
       return true;
     });
   }
@@ -94,188 +94,219 @@
     return [...m.values()].sort((x, y) => y.ts.localeCompare(x.ts));
   }
 
-  // ------------------------------------------------------------ biçimlendirme
+  // ------------------------------------------------------------ biçim
   const fmtTime = (iso) => new Date(iso).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
-  function fmtDay(iso) {
-    const d = new Date(iso), n = new Date();
-    const y = new Date(n); y.setDate(n.getDate() - 1);
-    if (d.toDateString() === n.toDateString()) return '';
+  function dayLabel(iso) {
+    const d = new Date(iso), n = new Date(), y = new Date(n); y.setDate(n.getDate() - 1);
+    if (d.toDateString() === n.toDateString()) return 'Bugün';
     if (d.toDateString() === y.toDateString()) return 'Dün';
-    return d.toLocaleDateString('tr-TR', { day: 'numeric', month: 'short' });
+    return d.toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', weekday: 'long' });
   }
   function ago(iso) {
     const m = Math.round((Date.now() - new Date(iso)) / 60000);
     if (m < 1) return 'az önce';
     if (m < 60) return `${m} dk önce`;
     const h = Math.floor(m / 60);
-    return h < 24 ? `${h} sa ${m % 60 ? (m % 60) + ' dk ' : ''}önce` : `${Math.floor(h / 24)} gün önce`;
+    return h < 24 ? `${h} sa önce` : `${Math.floor(h / 24)} gün önce`;
   }
+  const fmtK = (n) => n >= 1e6 ? (n / 1e6).toFixed(1).replace('.0', '') + ' Mn' : n >= 1000 ? Math.round(n / 1000) + ' B' : String(n);
 
   function itemHTML(it) {
     const c = CAT[it.c] || {}, s = SRC[it.s] || { name: it.s };
-    const day = fmtDay(it.ts);
-    const cls = ['it', 'p' + it.p, S.read.has(it.id) ? 'read' : '', S.done.has(it.id) ? 'done' : ''].join(' ');
+    const label = it.s === 'x-hesaplar' ? (it.title.split(':')[0] || s.name) : s.name;
+    const cls = ['it', 'p' + it.p, S.read.has(it.id) ? 'read' : '', S.done.has(it.id) ? 'done' : '', S.arrived.has(it.id) ? 'arrive' : ''].join(' ');
     const tags = (it.tags || []).filter((t) => !['deprem', 'google', 'x', 'vikipedi', 'hava'].includes(t)).slice(0, 4).map((t) => `<span class="tag">${esc(t)}</span>`).join('');
+    const isNew = S.fresh.has(it.id) && !S.read.has(it.id);
     return `<li class="${cls}" data-id="${esc(it.id)}" style="--cc:${esc(c.color || '#888')}">
-      <div class="time">${fmtTime(it.ts)}<small>${esc(day)}</small></div>
+      <div class="time">${fmtTime(it.ts)}</div>
+      <div class="av" aria-hidden="true">${esc(it.s === 'x-hesaplar' ? '𝕏' : initials(s.name))}</div>
       <div>
-        <div class="meta">${S.fresh.has(it.id) && !S.read.has(it.id) ? '<i class="unread-dot" title="Yeni"></i>' : ''}<span class="src">${esc(s.name)}</span><span class="cat">${esc(c.label || '')}</span>${it.p ? `<span class="flag p${it.p}">${it.p === 2 ? 'ACİL' : 'ÖNEMLİ'}</span>` : ''}${tags}</div>
-        <a class="ttl" href="${esc(it.url)}" target="_blank" rel="noopener" data-act="open">${esc(it.title)}</a>
+        <div class="meta"><span class="src">${esc(it.s === 'x-hesaplar' ? 'X · ' + label : label)}</span><i class="dot"></i><span class="cat">${esc(c.label || '')}</span>${it.p ? `<span class="flag p${it.p}">${it.p === 2 ? 'ACİL' : 'ÖNEMLİ'}</span>` : ''}${isNew ? '<span class="flag new">YENİ</span>' : ''}${tags}</div>
+        <a class="ttl" href="${esc(it.url)}" target="_blank" rel="noopener" data-act="open">${esc(it.s === 'x-hesaplar' ? it.title.slice(label.length + 1).trim() || it.title : it.title)}</a>
         ${it.sum ? `<div class="sum">${esc(it.sum)}</div>` : ''}
         <div class="acts">
-          <button type="button" data-act="copy" title="Başlık ve bağlantıyı kopyala">Kopyala</button>
-          <button type="button" data-act="assign" title="Ekipten birine gönder">Ata</button>
-          <button type="button" data-act="share" title="Paylaş">Paylaş</button>
-          <button type="button" data-act="done" class="${S.done.has(it.id) ? 'on' : ''}" title="İşlendi olarak işaretle">${S.done.has(it.id) ? 'İşlendi ✓' : 'İşlendi'}</button>
+          <button type="button" data-act="copy">Kopyala</button>
+          <button type="button" data-act="assign">Ata</button>
+          <button type="button" data-act="share">Paylaş</button>
+          <button type="button" data-act="done" class="${S.done.has(it.id) ? 'on' : ''}">${S.done.has(it.id) ? 'İşlendi ✓' : 'İşlendi'}</button>
         </div>
       </div>
     </li>`;
   }
+  function listHTML(list) {
+    let last = '', out = '';
+    for (const it of list) {
+      const d = dayLabel(it.ts);
+      if (d !== last) { out += `<li class="day">${esc(d)}</li>`; last = d; }
+      out += itemHTML(it);
+    }
+    return out;
+  }
 
   // ------------------------------------------------------------ çizim
-  function renderViews() {
-    const counts = {};
+  const ICON = {
+    all: '<svg viewBox="0 0 24 24" width="17" height="17"><path d="M5 6h14M5 12h14M5 18h9" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
+    hot: '<svg viewBox="0 0 24 24" width="17" height="17"><path d="M12 3c1 4 5 5 5 10a5 5 0 0 1-10 0c0-2 1-3 2-4 0 2 1 3 2 3 0-3-1-6 1-9z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>',
+    user: '<svg viewBox="0 0 24 24" width="17" height="17"><rect x="4" y="5" width="16" height="14" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8 10h8M8 14h5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
+    x: '<svg viewBox="0 0 24 24" width="17" height="17"><circle cx="12" cy="12" r="3.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M15.5 12v1.5a2.5 2.5 0 0 0 5 0V12a8.5 8.5 0 1 0-3.5 6.9" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
+  };
+  function renderNav() {
     const since = new Date(Date.now() - 3600e3).toISOString();
-    for (const v of allViews()) counts[v.id] = S.items.filter((i) => i.ts >= since && !S.muted.has(i.s) && (!i.low || S.showLow) && matchView(v, i)).length;
-    $('#views').innerHTML = allViews().map((v) => `<button class="vbtn ${S.view === v.id ? 'on' : ''}" data-view="${esc(v.id)}" title="${v.builtin ? '' : 'Düzenlemek için çift tıklayın'}">${v.color ? `<i style="background:${esc(v.color)}"></i>` : ''}${esc(v.name)}<span class="n" title="Son 1 saatte">${counts[v.id] || ''}</span></button>`).join('') +
-      `<button class="vbtn add" data-act="newview">+ Yeni ekran</button>`;
+    const cnt = (v) => S.items.filter((i) => i.ts >= since && visibleBase(i) && matchView(v, i)).length;
+    const btn = (v, icon) => {
+      const n = cnt(v);
+      const hot = v.id === 'hot' && n;
+      return `<button class="nv ${S.page === 'feed' && !S.colmode && S.view === v.id ? 'on' : ''}" data-view="${esc(v.id)}">${icon || (v.color ? `<i style="background:${esc(v.color)}"></i>` : ICON.user)}<span class="lbl">${esc(v.name)}</span><span class="n ${hot ? 'hot' : ''}" title="Son 1 saat">${n || ''}</span></button>`;
+    };
+    const B = builtinViews();
+    $('#navList').innerHTML =
+      `<h3>Akış</h3>${B.filter((v) => v.icon).map((v) => btn(v, ICON[v.icon])).join('')}` +
+      `<h3>Masalar</h3>${B.filter((v) => v.desk).map((v) => btn(v)).join('')}` +
+      (B.some((v) => v.follow) ? `<h3>Hesap takibi</h3>${B.filter((v) => v.follow).map((v) => btn(v, ICON.x)).join('')}` : '') +
+      `<h3>Ekranlarım <button type="button" data-act="newview" title="Yeni ekran" aria-label="Yeni ekran">+</button></h3>${S.custom.map((v) => btn(v, ICON.user)).join('') || '<p class="hint" style="margin:2px 10px 0">Editöre özel ekran kurmak için + düğmesine basın.</p>'}`;
   }
 
   function renderFeed() {
-    if (S.colmode) return renderColumns();
     const v = viewById(S.view);
     const list = filtered(v);
     const shown = list.slice(0, S.limit);
     const p2 = list.filter((i) => i.p === 2).length, p1 = list.filter((i) => i.p === 1).length;
-    $('#summary').innerHTML = `<b>${esc(v.name)}</b> · ${list.length.toLocaleString('tr-TR')} bildirim${p2 ? ` · <b style="color:var(--red)">${p2} acil</b>` : ''}${p1 ? ` · ${p1} önemli` : ''}${S.q ? ` · “${esc(S.q)}” araması` : ''} · <button class="linkbtn" data-act="markall">Tümünü okundu say</button>${v.builtin ? '' : ` · <button class="linkbtn" data-act="editview" data-view="${esc(v.id)}">Ekranı düzenle</button>`}`;
-    $('#feed').innerHTML = shown.length ? shown.map(itemHTML).join('') + (list.length > shown.length ? `<li><button class="btn ghost more" data-act="more">${(list.length - shown.length).toLocaleString('tr-TR')} bildirim daha göster</button></li>` : '')
-      : `<li class="empty"><b>Bu filtrelerle bildirim yok</b>${S.q ? 'Aramayı sadeleştirin ya da zaman aralığını genişletin.' : S.range !== 'custom' && +S.range < 24 ? 'Zaman aralığını genişletin.' : 'Yeni bildirimler toplayıcı çalıştıkça buraya düşer.'}</li>`;
+    $('#vTitle').textContent = v.name;
+    $('#vSub').innerHTML = `<b>${list.length.toLocaleString('tr-TR')}</b> bildirim${p2 ? ` · <span class="r">${p2} acil</span>` : ''}${p1 ? ` · ${p1} önemli` : ''}${S.q ? ` · “${esc(S.q)}” araması` : ''}`;
+    $('#vTools').innerHTML = `<button class="btn ghost sm" data-act="markall">Tümünü okundu say</button>${v.builtin ? '' : `<button class="btn ghost sm" data-act="editview" data-view="${esc(v.id)}">Ekranı düzenle</button>`}`;
+    $('#feed').innerHTML = shown.length ? listHTML(shown) + (list.length > shown.length ? `<li style="list-style:none"><button class="btn ghost more" data-act="more">${(list.length - shown.length).toLocaleString('tr-TR')} bildirim daha</button></li>` : '')
+      : `<li class="empty"><b>Bu filtrelerle bildirim yok</b>${S.q ? 'Aramayı sadeleştirin ya da zaman aralığını genişletin.' : 'Yeni bildirimler toplayıcı çalıştıkça buraya kendiliğinden düşer.'}</li>`;
   }
-
   function renderColumns() {
-    const ids = (S.colViews && S.colViews.length ? S.colViews : ['hot', 'cat-devlet', 'cat-ekonomi', 'cat-borsa', 'cat-spor', 'cat-afet']).filter((id) => allViews().some((v) => v.id === id));
+    const ids = (S.colViews?.length ? S.colViews : ['hot', 'cat-devlet', 'cat-ekonomi', 'cat-borsa', 'cat-spor', 'cat-afet']).filter((id) => allViews().some((v) => v.id === id));
     $('#columns').innerHTML = ids.map((id) => {
       const v = viewById(id);
       const list = filtered(v).slice(0, 80);
-      return `<section class="col" style="--cc:${esc(v.color || 'var(--ink)')}"><div class="colhead">${esc(v.name)}<span class="n">${list.length}</span></div><ol class="feed">${list.map(itemHTML).join('') || '<li class="empty">Bildirim yok</li>'}</ol></section>`;
+      return `<section class="col"><div class="colhead"><i style="background:${esc(v.color || 'var(--ink)')}"></i>${esc(v.name)}<span class="n">${list.length}</span></div><ol class="feed">${listHTML(list) || '<li class="empty">Bildirim yok</li>'}</ol></section>`;
     }).join('');
   }
 
-  function renderTrends() {
+  function renderTicker() {
+    const since = new Date(Date.now() - 12 * 3600e3).toISOString();
+    let list = S.items.filter((i) => i.p >= 1 && i.ts >= since && visibleBase(i) && i.c !== 'trend').slice(0, 12);
+    if (list.length < 4) list = S.items.filter((i) => visibleBase(i) && i.c !== 'trend').slice(0, 10);
+    const html = list.map((i) => `<a href="${esc(i.url)}" target="_blank" rel="noopener"><b>${fmtTime(i.ts)}</b>${i.p === 2 ? '<i>ACİL</i>' : ''}${esc(SRC[i.s]?.name || '')}: ${esc(i.title.slice(0, 120))}</a>`).join('');
+    const track = $('#tkTrack');
+    const sig = list.map((i) => i.id).join('|');
+    if (track.dataset.sig === sig) return;
+    track.dataset.sig = sig;
+    track.innerHTML = html + html;
+    track.style.setProperty('--tkdur', Math.max(40, list.length * 9) + 's');
+    $('#ticker').hidden = !list.length;
+  }
+
+  function healthState(s) {
+    if (!s.enabled) return 'off';
+    const h = S.health[s.xa ? 'x-hesaplar' : s.id];
+    if (!h) return 'wait';
+    if (!h.ok) return (h.fails || 0) >= 2 ? 'err' : 'warn';
+    if (h.note && /bulunamadı|değişmiş/.test(h.note)) return 'warn';
+    return 'ok';
+  }
+  function renderHealth() {
+    const on = S.cfg.sources.filter((s) => s.enabled);
+    const ok = on.filter((s) => healthState(s) === 'ok').length;
+    const bad = on.filter((s) => healthState(s) === 'err').length;
+    const pct = on.length ? ok / on.length : 0;
+    const C = 2 * Math.PI * 14;
+    $('#healthRing').innerHTML = `<circle cx="18" cy="18" r="14" fill="none" stroke="var(--rule)" stroke-width="4"/><circle cx="18" cy="18" r="14" fill="none" stroke="${bad > 3 ? 'var(--amber)' : 'var(--green)'}" stroke-width="4" stroke-linecap="round" stroke-dasharray="${(C * pct).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 18 18)"/>`;
+    $('#healthText').textContent = `${ok}/${on.length} kaynak sağlıklı`;
+    $('#healthSub').textContent = bad ? `${bad} kaynakta sorun var` : 'Tümü çalışıyor';
+  }
+
+  function renderRail() {
     const x = S.trends.xtrends;
     $('#xAt').textContent = x?.at ? fmtTime(x.at) : '';
-    $('#xList').innerHTML = (x?.list || []).slice(0, 20).map((t) => `<li><span class="rk">${t.rank}</span><a href="${esc(t.url)}" target="_blank" rel="noopener">${esc(t.name)}</a><span class="v">${t.isNew ? '<span class="new">YENİ</span>' : t.delta > 0 ? `<span class="up">▲${t.delta}</span>` : ''} ${t.count ? fmtK(t.count) : ''}</span></li>`).join('') || '<li class="sub">Veri yok</li>';
+    const maxC = Math.max(1, ...(x?.list || []).map((t) => t.count || 0));
+    $('#xList').innerHTML = (x?.list || []).slice(0, 15).map((t) => `<li><span class="rk">${t.rank}</span><a href="${esc(t.url)}" target="_blank" rel="noopener">${esc(t.name)}</a><span class="v">${t.isNew ? '<span class="new">YENİ</span>' : t.delta > 0 ? `<span class="up">▲${t.delta}</span>` : ''}${t.count ? fmtK(t.count) : ''}</span>${t.count ? `<span class="tbar"><i style="width:${Math.max(4, (t.count / maxC) * 100).toFixed(0)}%"></i></span>` : ''}</li>`).join('') || '<li class="sub">Veri bekleniyor</li>';
     const g = S.trends.gtrends || [];
-    $('#gList').innerHTML = g.slice(0, 15).map((t, i) => `<li><span class="rk">${i + 1}</span><a href="https://trends.google.com/trends/explore?geo=TR&date=now%201-d&q=${encodeURIComponent(t.name)}" target="_blank" rel="noopener">${esc(t.name)}</a><span class="v">${esc(t.trafficText || '')}</span>${t.news?.[0] ? `<span class="sub">${esc(t.news[0].title)}</span>` : ''}</li>`).join('') || '<li class="sub">Veri yok</li>';
+    $('#gList').innerHTML = g.slice(0, 10).map((t, i) => `<li><span class="rk">${i + 1}</span><a href="https://trends.google.com/trends/explore?geo=TR&date=now%201-d&q=${encodeURIComponent(t.name)}" target="_blank" rel="noopener">${esc(t.name)}</a><span class="v">${esc(t.trafficText || '')}</span>${t.news?.[0] ? `<span class="sub">${esc(t.news[0].title)}</span>` : ''}</li>`).join('') || '<li class="sub">Veri bekleniyor</li>';
     const w = S.trends.wiki || [];
-    $('#wList').innerHTML = w.slice(0, 10).map((t, i) => `<li><span class="rk">${i + 1}</span><a href="https://tr.wikipedia.org/wiki/${encodeURIComponent(t.title.replace(/ /g, '_'))}" target="_blank" rel="noopener">${esc(t.title)}</a><span class="v">${t.edits} düz.</span></li>`).join('') || '<li class="sub">Şu an olağandışı düzenleme yok</li>';
+    $('#wList').innerHTML = w.slice(0, 8).map((t, i) => `<li><span class="rk">${i + 1}</span><a href="https://tr.wikipedia.org/wiki/${encodeURIComponent(t.title.replace(/ /g, '_'))}" target="_blank" rel="noopener">${esc(t.title)}</a><span class="v">${t.edits} düz.</span></li>`).join('') || '<li class="sub">Şu an olağandışı düzenleme yok</li>';
     renderAccounts();
-    const hs = S.cfg.sources.map((s) => healthState(s));
-    $('#healthMini').innerHTML = S.cfg.sources.map((s, i) => `<i class="${hs[i]}" title="${esc(s.name)}"></i>`).join('');
-    const bad = hs.filter((h) => h === 'err').length;
-    $('#openSources').textContent = bad ? `${bad} kaynakta sorun var · tüm kaynaklar →` : 'Tüm kaynaklar ve durumları →';
   }
-  // ------------------------------------------------------------ hesap takibi (X)
+
   const xLive = (handles) => `https://x.com/search?q=${encodeURIComponent('(' + handles.map((h) => 'from:' + h).join(' OR ') + ')')}&f=live`;
   const chunk = (arr, n) => arr.reduce((a, x, i) => (i % n ? a[a.length - 1].push(x) : a.push([x]), a), []);
   function renderAccounts() {
     const groups = S.cfg.accounts || [];
-    $('#accPanel').hidden = !groups.length;
+    $('#accCard').hidden = !groups.length;
     $('#accGroups').innerHTML = groups.map((g) => {
-      const hs = g.accounts.filter((a) => a.x).map((a) => a.x);
-      const parts = chunk(hs, 7);
-      return `<div class="accg"><b>${esc(g.name)} <span class="muted">· ${g.accounts.length}</span></b><div class="row">${parts.map((p, i) => `<a class="live" href="${esc(xLive(p))}" target="_blank" rel="noopener" title="${esc(p.map((h) => '@' + h).join(', '))}">X'te canlı aç${parts.length > 1 ? ' ' + (i + 1) : ''}</a>`).join('')}<button type="button" class="linkbtn" data-accview="${esc(g.id)}">Akışta göster</button></div></div>`;
+      const parts = chunk(g.accounts.filter((a) => a.x).map((a) => a.x), 7);
+      const col = CAT[g.cat]?.color || '#888';
+      return `<div class="accg"><div class="h">${esc(g.name)}<small>${g.accounts.length} hesap</small></div>
+        <div class="faces" style="--cc:${esc(col)}">${g.accounts.map((a) => `<a class="${a.x ? '' : 'nx'}" href="${a.x ? `https://x.com/${encodeURIComponent(a.x)}` : `https://x.com/search?q=${encodeURIComponent(a.name)}&f=user`}" target="_blank" rel="noopener" title="${esc(a.name)}${a.x ? ' · @' + esc(a.x) : ' · hesap doğrulanmadı'}">${esc(initials(a.name))}</a>`).join('')}</div>
+        <div class="row">${parts.map((p, i) => `<a class="btn sm" href="${esc(xLive(p))}" target="_blank" rel="noopener">X'te canlı${parts.length > 1 ? ' ' + (i + 1) : ''}</a>`).join('')}<button type="button" class="btn ghost sm" data-goview="acc-${esc(g.id)}">Akışta göster</button></div></div>`;
     }).join('');
   }
-  function accountsDialog() {
-    const groups = S.cfg.accounts || [];
-    openDialog(`<h3>Hesap takibi</h3>
-      <p>"X'te canlı aç" düğmeleri bir gruptaki tüm hesapların son paylaşımlarını X'te tek bir canlı akışta açar (X oturumunuz açık olmalı). Toplayıcı ayrıca bu hesapları deneysel olarak okuyup akışa ekler. Adı soluk yazılan hesapların resmi kullanıcı adı doğrulanamadı; tıklayınca X'te adla arama açılır.</p>
-      ${groups.map((g) => `<div class="field">${esc(g.name)}<div class="tbl"><table class="acclist"><tbody>${g.accounts.map((a) => `<tr><td>${esc(a.name)}${a.role ? `<div class="hint">${esc(a.role)}</div>` : ''}</td><td>${a.x ? `<a href="https://x.com/${encodeURIComponent(a.x)}" target="_blank" rel="noopener">@${esc(a.x)}</a>` : `<a class="muted" href="https://x.com/search?q=${encodeURIComponent(a.name)}&f=user" target="_blank" rel="noopener">X'te ara</a>`}</td><td>${a.site ? `<a href="${esc(a.site)}" target="_blank" rel="noopener">Resmi site</a>` : ''}</td></tr>`).join('')}</tbody></table></div></div>`).join('')}
-      <p>Hesap eklemek ya da düzeltmek için depodaki <b>config/accounts.json</b> dosyasını düzenleyin.</p>
-      <div class="row end"><button class="btn" value="close">Kapat</button></div>`);
-  }
 
-  // ------------------------------------------------------------ elle tarama
-  async function scan() {
-    const btn = $('#btnScan');
-    const token = LS.get('ghToken', ''), repo = LS.get('ghRepo', '') || S.cfg.repo;
-    if (!token || !repo) {
-      btn.classList.add('spin'); await refresh(); btn.classList.remove('spin');
-      toast('Veri yenilendi. Anında tarama için Ayarlar’dan GitHub anahtarı girin.');
-      return;
-    }
-    if (btn.classList.contains('spin')) return;
-    btn.classList.add('spin');
-    try {
-      const r = await fetch(`https://api.github.com/repos/${repo}/actions/workflows/${S.cfg.workflow || 'collect.yml'}/dispatches`, {
-        method: 'POST', headers: { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json', 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ref: LS.get('ghRef', 'main') }),
-      });
-      if (r.status !== 204) {
-        let gh = '';
-        try { gh = (await r.json()).message || ''; } catch { /* gövde yok */ }
-        const why = r.status === 401 ? 'Anahtar tanınmadı: yanlış ya da eksik kopyalanmış, silinmiş veya süresi dolmuş olabilir'
-          : r.status === 403 ? 'Anahtarın izni yetmiyor: Repository permissions → Actions “Read and write” olmalı ve resmi-akis deposu seçilmiş olmalı'
-          : r.status === 404 ? 'Depo bulunamadı ya da anahtar bu depoyu göremiyor: depo adını ve “Only select repositories” seçimini kontrol edin'
-          : r.status === 422 ? 'İş akışı elle başlatılamadı (dal adı main olmalı)'
-          : `GitHub yanıtı ${r.status}`;
-        throw Object.assign(new Error(why), { gh, status: r.status });
-      }
-      toast('Tarama başlatıldı, 1–3 dakika içinde akışa düşer');
-      const before = S.generated, t0 = Date.now();
-      const poll = async () => {
-        try { const m = await getJSON('meta.json'); if (m.generated !== before) { await refresh(); btn.classList.remove('spin'); toast(`Tarama tamamlandı · ${m.added || 0} yeni bildirim`); return; } } catch { /* tekrar dene */ }
-        if (Date.now() - t0 > 6 * 60e3) { btn.classList.remove('spin'); toast('Tarama sürüyor; sonuç birazdan kendiliğinden gelecek'); return; }
-        setTimeout(poll, 15000);
-      };
-      setTimeout(poll, 30000);
-    } catch (e) {
-      btn.classList.remove('spin');
-      if (!e.status) { toast(e.message); return; }
-      openDialog(`<h3>Tarama başlatılamadı</h3><p><b>${esc(e.message)}</b></p><p>GitHub’ın yanıtı: HTTP ${esc(e.status)}${e.gh ? ` · “${esc(e.gh)}”` : ''}</p><p>Kullanılan depo: <b>${esc(repo)}</b> · anahtar ${esc(token.slice(0, 11))}… (${token.length} karakter)</p><div class="row end"><button type="button" class="btn ghost" id="scanSettings">Ayarları aç</button><button class="btn" value="close">Kapat</button></div>`);
-      $('#scanSettings').onclick = settingsDialog;
-    }
-  }
-
-  const fmtK = (n) => n >= 1e6 ? (n / 1e6).toFixed(1).replace('.0', '') + ' Mn' : n >= 1000 ? Math.round(n / 1000) + ' B' : String(n);
-  function healthState(s) {
-    if (!s.enabled) return 'off';
-    const h = S.health[s.id];
-    if (!h) return 'warn';
-    if (!h.ok) return (h.fails || 0) >= 3 ? 'err' : 'warn';
-    if (h.note && /bulunamadı|değişmiş/.test(h.note)) return 'warn';
-    return '';
-  }
-
-  function renderLive() {
-    const el = $('#live');
-    if (!S.generated) { $('#liveText').textContent = 'Veri bekleniyor'; el.className = 'live down'; return; }
+  function renderStatus() {
+    const el = $('#status');
+    if (!S.generated) { $('#stMain').textContent = 'Veri bekleniyor'; $('#stSub').textContent = ''; el.className = 'status down'; return; }
     const m = (Date.now() - new Date(S.generated)) / 60000;
-    el.className = 'live' + (m > 60 ? ' down' : m > 25 ? ' stale' : '');
-    $('#liveText').textContent = `Son tarama ${fmtTime(S.generated)} · ${ago(S.generated)}`;
-    el.title = `Toplayıcı son kez ${new Date(S.generated).toLocaleString('tr-TR')} tarihinde çalıştı`;
+    el.className = 'status' + (m > 40 ? ' down' : m > 20 ? ' stale' : '');
+    $('#stMain').textContent = m > 20 ? `Son tarama ${ago(S.generated)}` : 'Canlı';
+    const next = Math.max(0, Math.round(SCAN_EVERY_MIN - m));
+    $('#stSub').textContent = m > 20 ? 'toplayıcı gecikiyor' : `son tarama ${fmtTime(S.generated)} · sonraki ~${next ? next + ' dk' : 'şimdi'}`;
+    el.title = `Toplayıcı son kez ${new Date(S.generated).toLocaleString('tr-TR')} tarihinde çalıştı. Sayfa ${POLL_MS / 1000} saniyede bir yeni veriyi kendiliğinden alır.`;
   }
 
-  function renderAll() {
-    renderViews(); renderFeed(); renderTrends(); renderLive(); syncControls(); updateTitle();
+  function renderSources() {
+    const xa = (S.cfg.accounts || []).flatMap((g) => g.accounts.filter((a) => a.user && a.x).map((a) => ({ id: a.uid || 'xa-' + a.x, name: a.name, type: 'xaccount', url: 'https://x.com/' + a.x, cat: a.cat || g.cat, enabled: true, user: true, xa: true })));
+    const known = [...S.cfg.sources.filter((s) => !s.id.startsWith('ornek-')), ...xa];
+    const all = [...known, ...S.pendingSources.filter((p) => !known.some((s) => s.id === p.id)).map((p) => ({ ...p, url: p.url || 'https://x.com/' + p.x, enabled: true, pending: true }))];
+    const q = norm(S.srcQ);
+    const list = all.filter((s) => {
+      const st = s.pending ? 'wait' : healthState(s);
+      if (S.srcFilter === 'err' && !['err', 'warn'].includes(st)) return false;
+      if (S.srcFilter === 'user' && !s.user) return false;
+      if (S.srcFilter === 'off' && st !== 'off') return false;
+      return !q || norm(s.name + ' ' + s.url).includes(q);
+    });
+    const on = S.cfg.sources.filter((s) => s.enabled).length;
+    const bad = S.cfg.sources.filter((s) => healthState(s) === 'err').length;
+    $('#srcSub').innerHTML = `<b>${on}</b> etkin kaynak · ${S.cfg.sources.filter((s) => s.user).length} eklenen · ${bad ? `<span class="r">${bad} sorunlu</span>` : 'sorun yok'}`;
+    const TYPE = { linkwatch: 'Web sayfası', rss: 'RSS', kap: 'KAP', resmigazete: 'Resmî Gazete', afad: 'AFAD veri', usgs: 'USGS', mgm: 'MGM veri', gtrends: 'Google Trends', xtrends: 'X gündemi', wiki: 'Vikipedi', youtube: 'YouTube', telegram: 'Telegram', xsyndication: 'X hesapları', tuik: 'TÜİK', xaccount: 'X hesabı' };
+    const groups = S.cfg.categories.map((c) => ({ c, items: list.filter((s) => s.cat === c.id) })).filter((g) => g.items.length);
+    $('#srcGrid').innerHTML = groups.map(({ c, items }) => `<section class="srccat"><h2><i style="background:${esc(c.color)}"></i>${esc(c.label)} <small>${items.length}</small></h2><div class="srclist">${items.map((s) => {
+      const h = S.health[s.xa ? 'x-hesaplar' : s.id] || {};
+      const st = s.pending ? 'wait' : healthState(s);
+      const pill = { ok: ['ok', 'Çalışıyor'], warn: ['warn', 'Uyarı'], err: ['err', 'Hata'], off: ['off', 'Kapalı'], wait: ['wait', s.pending ? 'Ekleniyor' : 'Bekleniyor'] }[st];
+      const line = s.pending ? 'İlk tarama bekleniyor (1–3 dk)' : !s.enabled ? (s.note || 'Kapalı') : h.ok === false ? (h.err || 'Hata') : h.lastNew ? `Son yeni ${ago(h.lastNew)} · ${TYPE[s.type] || s.type}` : (h.note || TYPE[s.type] || s.type);
+      return `<div class="sc ${S.muted.has(s.id) ? 'muted' : ''}" style="--cc:${esc(c.color)}"><div class="av">${esc(initials(s.name))}</div><b title="${esc(s.url)}">${esc(s.name)}${s.user ? '<span class="ubadge">EKLENDİ</span>' : ''}</b><div class="s2 ${st === 'err' ? 'err' : ''}" title="${esc(line)}">${esc(line)}</div><div class="st"><span class="pill ${pill[0]}">${pill[1]}</span><span class="row" style="display:flex;gap:10px"><a class="mini" href="${esc(s.url)}" target="_blank" rel="noopener">Aç</a><button type="button" class="mini" data-mute="${esc(s.id)}">${S.muted.has(s.id) ? 'Göster' : 'Gizle'}</button>${s.user ? `<button type="button" class="mini" data-remove="${esc(s.id)}">Kaldır</button>` : ''}</span></div></div>`;
+    }).join('')}</div></section>`).join('') || '<p class="empty"><b>Eşleşen kaynak yok</b></p>';
+    $$('#srcSeg button').forEach((b) => b.classList.toggle('on', b.dataset.f === S.srcFilter));
   }
+
   function syncControls() {
-    $$('#rangeChips button').forEach((b) => b.classList.toggle('on', b.dataset.r === S.range));
+    $$('#rangeSeg button').forEach((b) => b.classList.toggle('on', b.dataset.r === S.range));
     $$('#priSeg button').forEach((b) => b.classList.toggle('on', +b.dataset.p === S.minPri));
     $('#customRange').hidden = S.range !== 'custom';
     $('#unreadOnly').checked = S.unreadOnly;
     $('#showLow').checked = S.showLow;
-    $('#btnCols').classList.toggle('on', S.colmode);
-    $('#main').classList.toggle('colmode', S.colmode);
-    $('#columns').hidden = !S.colmode;
-    $('#feed').hidden = S.colmode;
+    $('#btnCols').classList.toggle('on', S.colmode && S.page === 'feed');
+    $('#feedView').hidden = !(S.page === 'feed' && !S.colmode);
+    $('#colsView').hidden = !(S.page === 'feed' && S.colmode);
+    $('#sourcesView').hidden = S.page !== 'sources';
+    $$('#tabbar button').forEach((b) => b.classList.toggle('on', b.dataset.tab === (S.page === 'sources' ? 'sources' : 'feed')));
   }
   function updateTitle() {
     const n = [...S.fresh].filter((id) => !S.read.has(id)).length;
     document.title = (n ? `(${n}) ` : '') + (S.cfg.siteTitle || 'Resmî Akış');
-    const b = $('#notifyBadge');
-    b.hidden = !n; b.textContent = n > 99 ? '99+' : n;
+    const b = $('#notifyBadge'); b.hidden = !n; b.textContent = n > 99 ? '99+' : n;
+  }
+  function renderMain() {
+    if (S.page === 'sources') renderSources();
+    else if (S.colmode) renderColumns();
+    else renderFeed();
+  }
+  function renderAll() {
+    syncControls(); renderNav(); renderMain(); renderRail(); renderTicker(); renderHealth(); renderStatus(); updateTitle();
   }
 
   // ------------------------------------------------------------ veri
@@ -284,65 +315,67 @@
     if (!r.ok) throw new Error(`${path}: HTTP ${r.status}`);
     return r.json();
   }
-
   function ingest(latest, initial) {
     S.generated = latest.generated;
     S.trends = latest.trends || {};
     S.health = latest.health || {};
     const added = [];
-    for (const it of latest.items || []) {
-      if (!S.byId.has(it.id)) { S.byId.set(it.id, it); if (!initial) added.push(it); }
-    }
+    for (const it of latest.items || []) if (!S.byId.has(it.id)) { S.byId.set(it.id, it); if (!initial) added.push(it); }
     S.items = [...S.byId.values()].filter((i) => Date.now() - new Date(i.ts) < (S.cfg.keepHours || 72) * 3600e3 + 3600e3).sort((a, b) => b.ts.localeCompare(a.ts));
     S.byId = new Map(S.items.map((i) => [i.id, i]));
-    if (added.length) onNew(added);
+    return added;
   }
-
-  function onNew(added) {
-    added.forEach((i) => S.fresh.add(i.id));
-    const v = viewById(S.view);
-    const visible = added.filter((i) => matchView(v, i) && i.p >= S.minPri && !S.muted.has(i.s) && (!i.low || S.showLow));
-    const scrolled = $('#feedcol').scrollTop > 120;
-    if (visible.length && scrolled && !S.colmode) {
-      S.pending.push(...visible);
-      const nb = $('#newbar');
-      nb.hidden = false;
-      nb.textContent = `${S.pending.length} yeni bildirim · göster`;
-    }
-    notify(added);
-  }
-
   async function refresh(initial = false) {
     try {
       if (!initial) {
         const meta = await getJSON('meta.json');
-        if (meta.generated === S.generated) { renderLive(); return; }
+        if (meta.generated === S.generated) { renderStatus(); return 0; }
+        try { const c = await getJSON('config.json'); S.cfg = c; indexCfg(); S.pendingSources = S.pendingSources.filter((p) => !S.cfg.sources.some((s) => s.id === p.id) && !(S.cfg.accounts || []).some((g) => g.accounts.some((a) => a.x && p.x && a.x.toLowerCase() === p.x.toLowerCase()))); LS.set('pendingSources', S.pendingSources); } catch { /* eski config ile devam */ }
       }
       const latest = await getJSON('latest.json');
-      ingest(latest, initial);
+      const added = ingest(latest, initial);
       if (S.range === 'custom') await loadArchive();
-      renderAll();
+      if (added.length) onNew(added);
+      else renderAll();
+      return added.length;
     } catch (e) {
       console.warn(e);
-      if (initial) $('#feed').innerHTML = `<li class="empty"><b>Veri henüz yok</b>Toplayıcı ilk kez çalıştığında akış dolacak. GitHub'da Actions sekmesinden “Resmî Akış toplayıcı” iş akışını elle başlatabilirsiniz.</li>`;
-      renderLive();
+      if (initial) $('#feed').innerHTML = `<li class="empty"><b>Veri henüz yok</b>Toplayıcı ilk kez çalıştığında akış dolacak.</li>`;
+      renderStatus();
+      return 0;
     }
   }
-
+  // Yeni öğeler: kullanıcı en üstteyse anında, kaydırmışsa "yeni bildirim" düğmesiyle eklenir (sayfa yenilemeden).
+  function onNew(added) {
+    added.forEach((i) => { S.fresh.add(i.id); S.arrived.add(i.id); });
+    setTimeout(() => { added.forEach((i) => S.arrived.delete(i.id)); }, 4000);
+    const v = viewById(S.view);
+    const visible = added.filter((i) => matchView(v, i) && i.p >= S.minPri && visibleBase(i));
+    const scroller = $('#feedView');
+    const scrolled = scroller.scrollTop > 140 && S.page === 'feed' && !S.colmode;
+    if (scrolled && visible.length) {
+      const keep = scroller.scrollHeight - scroller.scrollTop;
+      S.pending.push(...visible);
+      syncControls(); renderNav(); renderMain(); renderRail(); renderTicker(); renderHealth(); renderStatus(); updateTitle();
+      scroller.scrollTop = scroller.scrollHeight - keep; // okuma yerini koru
+      const nb = $('#newbar'); nb.hidden = false; nb.textContent = `↑ ${S.pending.length} yeni bildirim`;
+    } else renderAll();
+    notify(added);
+  }
   async function loadArchive() {
     const [a, b] = rangeBounds();
     const keepFrom = Date.now() - (S.cfg.keepHours || 72) * 3600e3;
     if (a.getTime() >= keepFrom) { S.arch = []; $('#rangeHint').textContent = ''; return; }
     let idx;
     try { idx = await getJSON('archive/index.json'); } catch { $('#rangeHint').textContent = 'Arşiv bulunamadı'; return; }
+    const dayStr = (d) => new Date(d.getTime() + 3 * 3600e3).toISOString().slice(0, 10);
     const days = Object.keys(idx.days || {}).filter((d) => d >= dayStr(a) && d <= dayStr(b)).sort();
     $('#rangeHint').textContent = days.length ? `Arşivden ${days.length} gün yükleniyor…` : 'Bu aralık için arşiv yok';
     const got = [];
-    for (const d of days) { try { const j = await getJSON(`archive/${d}.json`); got.push(...j.items); } catch { /* atla */ } }
+    for (const d of days) { try { got.push(...(await getJSON(`archive/${d}.json`)).items); } catch { /* atla */ } }
     S.arch = got;
     $('#rangeHint').textContent = days.length ? `Arşivden ${days.length} gün, ${got.length.toLocaleString('tr-TR')} kayıt` : 'Bu aralık için arşiv yok';
   }
-  const dayStr = (d) => { const x = new Date(d.getTime() + 3 * 3600e3); return x.toISOString().slice(0, 10); };
 
   // ------------------------------------------------------------ bildirim
   let audioCtx;
@@ -350,14 +383,10 @@
     if (!S.notif.sound) return;
     try {
       audioCtx ||= new (window.AudioContext || window.webkitAudioContext)();
-      const tones = urgent ? [880, 660, 880] : [740];
-      tones.forEach((f, i) => {
-        const o = audioCtx.createOscillator(), g = audioCtx.createGain();
-        o.frequency.value = f; o.type = 'sine';
-        g.gain.setValueAtTime(0.0001, audioCtx.currentTime + i * 0.18);
-        g.gain.exponentialRampToValueAtTime(0.18, audioCtx.currentTime + i * 0.18 + 0.02);
-        g.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + i * 0.18 + 0.16);
-        o.connect(g).connect(audioCtx.destination); o.start(audioCtx.currentTime + i * 0.18); o.stop(audioCtx.currentTime + i * 0.18 + 0.17);
+      (urgent ? [880, 660, 880] : [740]).forEach((f, i) => {
+        const o = audioCtx.createOscillator(), g = audioCtx.createGain(), t = audioCtx.currentTime + i * 0.18;
+        o.frequency.value = f; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.18, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.16);
+        o.connect(g).connect(audioCtx.destination); o.start(t); o.stop(t + 0.17);
       });
     } catch { /* ses yok */ }
   }
@@ -365,18 +394,16 @@
     const n = S.notif;
     if (!n.enabled) return;
     const views = (n.views || ['all']).map(viewById);
-    const hits = added.filter((i) => i.p >= (n.minPri ?? 1) && !i.low && !S.muted.has(i.s) && views.some((v) => matchView(v, i))).sort((a, b) => b.p - a.p);
+    const hits = added.filter((i) => i.p >= (n.minPri ?? 1) && visibleBase(i) && views.some((v) => matchView(v, i))).sort((a, b) => b.p - a.p);
     if (!hits.length) return;
     beep(hits[0].p === 2);
     if (!('Notification' in window) || Notification.permission !== 'granted') return;
-    const show = hits.slice(0, 3);
-    for (const i of show) {
+    for (const i of hits.slice(0, 3)) {
       try {
         const nt = new Notification(`${i.p === 2 ? '🔴 ' : ''}${SRC[i.s]?.name || i.s}`, { body: i.title, tag: i.id, icon: 'icon.svg', requireInteraction: i.p === 2 });
         nt.onclick = () => { window.focus(); window.open(i.url, '_blank', 'noopener'); markRead(i.id); };
-      } catch { /* mobil tarayıcıda yalnızca kurulu uygulamada çalışır */ }
+      } catch { /* mobilde yalnızca kurulu uygulamada */ }
     }
-    if (hits.length > show.length) { try { new Notification('Resmî Akış', { body: `+${hits.length - show.length} bildirim daha`, tag: 'more' }); } catch { /* yok */ } }
   }
 
   // ------------------------------------------------------------ eylemler
@@ -384,36 +411,32 @@
     S.read.add(id);
     if (S.read.size > 4000) S.read = new Set([...S.read].slice(-3000));
     LS.set('read', [...S.read]);
-    $$(`[data-id="${CSS.escape(id)}"]`).forEach((li) => { li.classList.add('read'); li.querySelector('.unread-dot')?.remove(); });
+    $$(`[data-id="${CSS.escape(id)}"]`).forEach((li) => { li.classList.add('read'); li.querySelector('.flag.new')?.remove(); });
     updateTitle();
   }
   function toast(msg) {
     const t = $('#toast'); t.textContent = msg; t.hidden = false;
-    clearTimeout(toast.h); toast.h = setTimeout(() => (t.hidden = true), 2200);
+    clearTimeout(toast.h); toast.h = setTimeout(() => (t.hidden = true), 2600);
   }
   const shareText = (it) => `${SRC[it.s]?.name || it.s} · ${fmtTime(it.ts)}\n${it.title}\n${it.url}`;
   async function copy(text) {
     try { await navigator.clipboard.writeText(text); toast('Kopyalandı'); }
     catch { openDialog(`<h3>Kopyalayın</h3><div class="field"><textarea readonly>${esc(text)}</textarea></div><div class="row end"><button class="btn" value="close">Kapat</button></div>`); $('#dlgBody textarea').select(); }
   }
-
   function onFeedClick(e) {
     const b = e.target.closest('[data-act]');
     if (!b) { const li = e.target.closest('.it'); if (li && !e.target.closest('a')) li.classList.toggle('open'); return; }
     const li = b.closest('[data-id]');
     const it = li && (S.byId.get(li.dataset.id) || S.arch.find((x) => x.id === li.dataset.id));
     const act = b.dataset.act;
-    if (act === 'open' && it) { markRead(it.id); return; }
-    if (act === 'more') { S.limit += 200; renderFeed(); return; }
-    if (act === 'markall') { filtered(viewById(S.view)).forEach((i) => S.read.add(i.id)); LS.set('read', [...S.read].slice(-3000)); renderFeed(); updateTitle(); return; }
-    if (act === 'editview') { editView(b.dataset.view); return; }
+    if (act === 'open' && it) return markRead(it.id);
+    if (act === 'more') { S.limit += 200; return renderFeed(); }
+    if (act === 'markall') { filtered(viewById(S.view)).forEach((i) => S.read.add(i.id)); LS.set('read', [...S.read].slice(-3000)); renderFeed(); return updateTitle(); }
+    if (act === 'editview') return editView(b.dataset.view);
     if (!it) return;
     if (act === 'copy') { copy(shareText(it)); markRead(it.id); }
     if (act === 'done') { S.done.has(it.id) ? S.done.delete(it.id) : S.done.add(it.id); LS.set('done', [...S.done].slice(-3000)); markRead(it.id); li.outerHTML = itemHTML(it); }
-    if (act === 'share') {
-      if (navigator.share) navigator.share({ title: it.title, text: shareText(it), url: it.url }).catch(() => {});
-      else assign(it);
-    }
+    if (act === 'share') { if (navigator.share) navigator.share({ title: it.title, text: shareText(it), url: it.url }).catch(() => {}); else assign(it); }
     if (act === 'assign') assign(it);
   }
 
@@ -426,28 +449,24 @@
   }
   dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
 
-  function team() { return [...(S.cfg.team || []).filter((t) => t.name), ...S.team]; }
   function assign(it) {
     const text = shareText(it);
-    const members = team();
-    const tg = (u) => u ? `https://t.me/${encodeURIComponent(u.replace(/^@/, ''))}` : `https://t.me/share/url?url=${encodeURIComponent(it.url)}&text=${encodeURIComponent(`${SRC[it.s]?.name || ''}: ${it.title}`)}`;
-    const wa = (p) => `https://wa.me/${(p || '').replace(/\D/g, '')}?text=${encodeURIComponent(text)}`;
+    const members = [...(S.cfg.team || []).filter((t) => t.name && (t.telegram || t.whatsapp)), ...S.team];
+    const wa = (p, t) => `https://wa.me/${(p || '').replace(/\D/g, '')}?text=${encodeURIComponent(t)}`;
+    const tgShare = (t) => `https://t.me/share/url?url=${encodeURIComponent(it.url)}&text=${encodeURIComponent(t.replace(it.url, '').trim())}`;
     openDialog(`<h3>Ekibe gönder</h3><p>${esc(it.title)}</p>
-      <div class="field">Not ekle<input type="text" id="asgNote" placeholder="Örn. 15 dk içinde haberleştirelim" autocomplete="off"></div>
-      <div class="tbl"><table><thead><tr><th>Kişi / masa</th><th>Gönder</th></tr></thead><tbody>
-      ${members.map((m) => `<tr><td>${esc(m.name)}</td><td class="row">${m.whatsapp ? `<a class="btn ghost" data-wa="${esc(m.whatsapp)}" href="${esc(wa(m.whatsapp))}" target="_blank" rel="noopener">WhatsApp</a>` : ''}<a class="btn ghost" data-tg="${esc(m.telegram || '')}" href="${esc(m.telegram ? tg(m.telegram) : tg(''))}" target="_blank" rel="noopener">Telegram</a></td></tr>`).join('') || '<tr><td colspan="2">Ekip listesi boş. Ayarlar’dan kişi ekleyebilirsiniz.</td></tr>'}
-      </tbody></table></div>
-      <div class="row"><a class="btn ghost" href="${esc(tg(''))}" target="_blank" rel="noopener" id="asgTg">Telegram’da sohbet seç</a><a class="btn ghost" href="${esc(wa(''))}" target="_blank" rel="noopener" id="asgWa">WhatsApp’ta kişi seç</a><button type="button" class="btn ghost" id="asgCopy">Metni kopyala</button></div>
-      <p>Telegram kullanıcı adına gönderimde metin kopyalanır; sohbet açılınca yapıştırın.</p>
+      <label class="field">Not<input type="text" id="asgNote" placeholder="Örn. 15 dakika içinde haberleştirelim" autocomplete="off"></label>
+      ${members.length ? `<div class="tbl"><table><tbody>${members.map((m, i) => `<tr><td>${esc(m.name)}</td><td class="row" style="justify-content:flex-end">${m.whatsapp ? `<a class="btn ghost sm" data-m="${i}" data-k="wa" href="#" target="_blank" rel="noopener">WhatsApp</a>` : ''}${m.telegram ? `<a class="btn ghost sm" data-m="${i}" data-k="tg" href="https://t.me/${esc(encodeURIComponent(m.telegram.replace(/^@/, '')))}" target="_blank" rel="noopener">Telegram</a>` : ''}</td></tr>`).join('')}</tbody></table></div>` : '<div class="note">Ekip listesi boş. Ayarlar’dan kişileri ekleyince tek tıkla gönderebilirsiniz.</div>'}
+      <div class="row"><a class="btn ghost" id="asgTg" href="#" target="_blank" rel="noopener">Telegram’da sohbet seç</a><a class="btn ghost" id="asgWa" href="#" target="_blank" rel="noopener">WhatsApp’ta kişi seç</a><button type="button" class="btn ghost" id="asgCopy">Metni kopyala</button></div>
       <div class="row end"><button class="btn" value="close">Kapat</button></div>`);
     const full = () => { const n = $('#asgNote').value.trim(); return n ? `${n}\n\n${text}` : text; };
     $('#dlgBody').onclick = (e) => {
-      const a = e.target.closest('a');
-      if (e.target.id === 'asgCopy') { copy(full()); return; }
-      if (!a) return;
-      if (a.dataset.wa !== undefined || a.id === 'asgWa') a.href = wa(a.dataset.wa || '').replace(/text=.*/, 'text=' + encodeURIComponent(full()));
-      if (a.dataset.tg) navigator.clipboard?.writeText(full()).catch(() => {});
-      if (a.id === 'asgTg') a.href = `https://t.me/share/url?url=${encodeURIComponent(it.url)}&text=${encodeURIComponent(full().replace(it.url, '').trim())}`;
+      if (e.target.id === 'asgCopy') return copy(full());
+      const a = e.target.closest('a'); if (!a) return;
+      if (a.id === 'asgTg') a.href = tgShare(full());
+      if (a.id === 'asgWa') a.href = wa('', full());
+      if (a.dataset.k === 'wa') a.href = wa(members[+a.dataset.m].whatsapp, full());
+      if (a.dataset.k === 'tg') navigator.clipboard?.writeText(full()).catch(() => {});
       markRead(it.id);
     };
   }
@@ -455,66 +474,184 @@
   function editView(id) {
     const v = id ? S.custom.find((x) => x.id === id) : { id: 'u-' + Date.now().toString(36), name: '', cats: [], srcs: [], kw: [], ex: [], minPri: 0 };
     if (!v) return;
-    const srcs = [...S.cfg.sources].filter((s) => s.enabled).sort((a, b) => a.name.localeCompare(b.name, 'tr'));
+    const srcs = S.cfg.sources.filter((s) => s.enabled).sort((a, b) => a.name.localeCompare(b.name, 'tr'));
     openDialog(`<h3>${id ? 'Ekranı düzenle' : 'Yeni ekran'}</h3>
-      <p>Bir editöre ya da masaya özel akış: kategori ve kaynakları seçin, isterseniz anahtar kelime ekleyin. Seçilen kategoriler ve kaynaklar birlikte (veya) değerlendirilir.</p>
+      <p>Bir editöre ya da masaya özel akış. Seçilen kategoriler ve kaynaklar birlikte değerlendirilir; anahtar kelimeyle daraltabilirsiniz.</p>
       <label class="field">Ekran adı<input type="text" id="vName" value="${esc(v.name)}" placeholder="Örn. Ekonomi masası" autocomplete="off"></label>
       <div class="field">Kategoriler<div class="checks">${S.cfg.categories.map((c) => `<label><input type="checkbox" name="vc" value="${esc(c.id)}" ${v.cats?.includes(c.id) ? 'checked' : ''}>${esc(c.label)}</label>`).join('')}</div></div>
-      <div class="field">Kaynaklar <input type="search" id="vSrcQ" placeholder="Kaynak ara…" autocomplete="off"><div class="checks" id="vSrcs">${srcs.map((s) => `<label data-n="${esc(norm(s.name))}"><input type="checkbox" name="vs" value="${esc(s.id)}" ${v.srcs?.includes(s.id) ? 'checked' : ''}>${esc(s.name)}</label>`).join('')}</div></div>
-      <label class="field">Anahtar kelimeler (virgülle; herhangi biri geçerse)<input type="text" id="vKw" value="${esc((v.kw || []).join(', '))}" placeholder="Örn. emekli, asgari ücret, memur" autocomplete="off"></label>
-      <label class="field">Hariç tutulacak kelimeler<input type="text" id="vEx" value="${esc((v.ex || []).join(', '))}" placeholder="Örn. ihale, personel alımı" autocomplete="off"></label>
+      <div class="field">Kaynaklar<input type="search" id="vSrcQ" placeholder="Kaynak ara" autocomplete="off"><div class="checks" id="vSrcs">${srcs.map((s) => `<label data-n="${esc(norm(s.name))}"><input type="checkbox" name="vs" value="${esc(s.id)}" ${v.srcs?.includes(s.id) ? 'checked' : ''}>${esc(s.name)}</label>`).join('')}</div></div>
+      <label class="field">Anahtar kelimeler <small>virgülle ayırın; herhangi biri geçerse gösterilir</small><input type="text" id="vKw" value="${esc((v.kw || []).join(', '))}" placeholder="emekli, asgari ücret, memur" autocomplete="off"></label>
+      <label class="field">Hariç tutulacak kelimeler<input type="text" id="vEx" value="${esc((v.ex || []).join(', '))}" placeholder="ihale, personel alımı" autocomplete="off"></label>
       <label class="field">En düşük öncelik<select id="vPri">${PRI.map((p, i) => `<option value="${i}" ${v.minPri === i ? 'selected' : ''}>${p}${i ? ' ve üstü' : ' (hepsi)'}</option>`).join('')}</select></label>
       <div class="row end">${id ? '<button type="button" class="btn ghost" id="vDel">Sil</button><button type="button" class="btn ghost" id="vShare">Paylaşım kodu</button>' : ''}<button class="btn ghost" value="close">Vazgeç</button><button type="button" class="btn red" id="vSave">Kaydet</button></div>`);
     $('#vSrcQ').addEventListener('input', (e) => { const q = norm(e.target.value); $$('#vSrcs label').forEach((l) => (l.hidden = q && !l.dataset.n.includes(q))); });
-    $('#vSave').addEventListener('click', () => {
-      const nv = {
-        id: v.id, name: $('#vName').value.trim() || 'Ekranım',
-        cats: $$('input[name=vc]:checked').map((i) => i.value), srcs: $$('input[name=vs]:checked').map((i) => i.value),
-        kw: $('#vKw').value.split(',').map((s) => s.trim()).filter(Boolean), ex: $('#vEx').value.split(',').map((s) => s.trim()).filter(Boolean),
-        minPri: +$('#vPri').value, color: CAT[$$('input[name=vc]:checked')[0]?.value]?.color,
-      };
+    $('#vSave').onclick = () => {
+      const cats = $$('input[name=vc]:checked').map((i) => i.value);
+      const nv = { id: v.id, name: $('#vName').value.trim() || 'Ekranım', cats, srcs: $$('input[name=vs]:checked').map((i) => i.value), kw: $('#vKw').value.split(',').map((s) => s.trim()).filter(Boolean), ex: $('#vEx').value.split(',').map((s) => s.trim()).filter(Boolean), minPri: +$('#vPri').value, color: CAT[cats[0]]?.color };
       const i = S.custom.findIndex((x) => x.id === v.id);
       i >= 0 ? (S.custom[i] = nv) : S.custom.push(nv);
-      LS.set('views', S.custom); setView(nv.id); dlg.close(); toast('Ekran kaydedildi');
-    });
-    $('#vDel')?.addEventListener('click', () => { S.custom = S.custom.filter((x) => x.id !== v.id); LS.set('views', S.custom); setView('all'); dlg.close(); });
-    $('#vShare')?.addEventListener('click', () => copy(shareCode(v)));
+      LS.set('views', S.custom); dlg.close(); go('feed', nv.id); toast('Ekran kaydedildi');
+    };
+    $('#vDel')?.addEventListener('click', () => { S.custom = S.custom.filter((x) => x.id !== v.id); LS.set('views', S.custom); dlg.close(); go('feed', 'all'); });
+    $('#vShare')?.addEventListener('click', () => copy(btoa(unescape(encodeURIComponent(JSON.stringify({ ...v, id: undefined }))))));
   }
-  const shareCode = (v) => btoa(unescape(encodeURIComponent(JSON.stringify({ ...v, id: undefined }))));
   function importView(code) {
     try {
       const v = JSON.parse(decodeURIComponent(escape(atob(code.trim().replace(/^.*ekran=/, '')))));
       v.id = 'u-' + Date.now().toString(36);
-      S.custom.push(v); LS.set('views', S.custom); setView(v.id); toast(`“${v.name}” ekranı eklendi`); return true;
+      S.custom.push(v); LS.set('views', S.custom); go('feed', v.id); toast(`“${v.name}” ekranı eklendi`); return true;
     } catch { toast('Kod okunamadı'); return false; }
   }
 
-  function viewsDialog() {
-    openDialog(`<h3>Ekranlar</h3><p>Her editör kendi ekranını kurabilir. Paylaşım koduyla bir ekranı ekip arkadaşınıza gönderebilirsiniz.</p>
-      <div class="tbl"><table><tbody>${allViews().map((v) => `<tr><td><button type="button" class="linkbtn" data-goto="${esc(v.id)}">${esc(v.name)}</button></td><td>${v.builtin ? '<span class="hint">Hazır</span>' : `<button type="button" class="btn ghost" data-edit="${esc(v.id)}">Düzenle</button>`}</td></tr>`).join('')}</tbody></table></div>
-      <div class="row"><button type="button" class="btn red" id="vNew">+ Yeni ekran</button></div>
-      <label class="field">Paylaşım koduyla ekran ekle<textarea id="vCode" placeholder="Kodu buraya yapıştırın"></textarea></label>
-      <div class="row end"><button type="button" class="btn ghost" id="vImport">Kodu içe aktar</button><button class="btn" value="close">Kapat</button></div>`);
-    $('#dlgBody').onclick = (e) => {
-      const g = e.target.closest('[data-goto]'), ed = e.target.closest('[data-edit]');
-      if (g) { setView(g.dataset.goto); setTab('feed'); dlg.close(); }
-      if (ed) editView(ed.dataset.edit);
-      if (e.target.id === 'vNew') editView();
-      if (e.target.id === 'vImport' && importView($('#vCode').value)) dlg.close();
+  function accountsDialog() {
+    const groups = S.cfg.accounts || [];
+    openDialog(`<h3>Hesap takibi</h3>
+      <p>“X'te canlı” düğmeleri bir gruptaki tüm hesapların son paylaşımlarını X'te tek akışta açar (X oturumu gerekir). Toplayıcı bu hesapları ayrıca deneysel olarak okuyup akışa ekler. Soluk yazılan hesapların kullanıcı adı doğrulanmadı.</p>
+      ${groups.map((g) => `<div class="field">${esc(g.name)}<div class="tbl"><table><tbody>${g.accounts.map((a) => `<tr><td>${esc(a.name)}${a.role ? `<div class="hint">${esc(a.role)}</div>` : ''}</td><td>${a.x ? `<a href="https://x.com/${encodeURIComponent(a.x)}" target="_blank" rel="noopener">@${esc(a.x)}</a>` : `<a class="hint" href="https://x.com/search?q=${encodeURIComponent(a.name)}&f=user" target="_blank" rel="noopener">X'te ara</a>`}</td><td>${a.site ? `<a href="${esc(a.site)}" target="_blank" rel="noopener">Site</a>` : ''}</td></tr>`).join('')}</tbody></table></div></div>`).join('')}
+      <div class="row end"><button type="button" class="btn ghost" id="accAdd">+ Hesap ekle</button><button class="btn" value="close">Kapat</button></div>`);
+    $('#accAdd').onclick = () => addSourceDialog('xaccount');
+  }
+
+  // ------------------------------------------------------------ kaynak ekleme
+  const KINDS = [
+    { id: 'linkwatch', name: 'Web sitesi', sub: 'Kurumun haber/duyuru sayfası', ok: true },
+    { id: 'xaccount', name: 'X hesabı', sub: 'Kişi, kurum ya da kulüp', ok: true },
+    { id: 'rss', name: 'RSS beslemesi', sub: 'RSS/Atom adresi', ok: true },
+    { id: 'youtube', name: 'YouTube', sub: 'Resmi kanal', ok: true },
+    { id: 'telegram', name: 'Telegram', sub: 'Herkese açık kanal', ok: true },
+    { id: 'meta', name: 'Instagram / Facebook', sub: 'Ücretsiz okunamıyor', ok: false },
+  ];
+  function detectKind(raw) {
+    const s = raw.trim();
+    if (!s) return null;
+    if (/^@?[A-Za-z0-9_]{2,15}$/.test(s) && !/\./.test(s)) return { kind: 'xaccount', x: s.replace(/^@/, '') };
+    let u; try { u = new URL(/^https?:\/\//i.test(s) ? s : 'https://' + s); } catch { return null; }
+    const h = u.hostname.replace(/^www\.|^m\.|^mobile\./, '');
+    if (h === 'x.com' || h === 'twitter.com') { const x = u.pathname.split('/').filter(Boolean)[0]; return x ? { kind: 'xaccount', x } : null; }
+    if (h === 'youtube.com' || h === 'youtu.be') return { kind: 'youtube', url: u.href };
+    if (h === 't.me' || h === 'telegram.me') return { kind: 'telegram', url: `https://t.me/${u.pathname.replace(/^\/(s\/)?/, '').split('/')[0]}` };
+    if (/(instagram|facebook|fb|tiktok|threads)\.(com|net)$/.test(h)) return { kind: 'meta', url: u.href };
+    if (/\.(xml|rss)$|\/(rss|feed|atom)(\/|$|\.)/i.test(u.pathname + u.search)) return { kind: 'rss', url: u.href };
+    return { kind: 'linkwatch', url: u.href };
+  }
+  const slug = (s) => norm(s).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 30) || 'kaynak';
+  function addSourceDialog(preset) {
+    let kind = preset || 'linkwatch', det = null;
+    const cats = S.cfg.categories;
+    openDialog(`<h3>Kaynak ekle</h3>
+      <p>Bir web sitesi adresi ya da sosyal medya hesabı yapıştırın. Toplayıcı onu da tarar ve her yeni içerik akışa kendiliğinden düşer.</p>
+      <label class="field big">Adres ya da hesap<input type="text" id="asIn" placeholder="https://www.kurum.gov.tr/duyurular  ·  @kullaniciadi  ·  t.me/kanal" autocomplete="off" inputmode="url"></label>
+      <div class="detect" id="asDet">Türü yapıştırdığınız adresten tanırım.</div>
+      <div class="types" id="asTypes">${KINDS.map((k) => `<button type="button" class="type ${k.ok ? '' : 'na'}" data-k="${k.id}">${esc(k.name)}<small>${esc(k.sub)}</small></button>`).join('')}</div>
+      <div class="row" style="align-items:start">
+        <label class="field" style="flex:2 1 220px">Görünen ad<input type="text" id="asName" placeholder="Örn. Bursa Valiliği" autocomplete="off"></label>
+        <label class="field" style="flex:1 1 160px">Masa<select id="asCat">${cats.map((c) => `<option value="${esc(c.id)}">${esc(c.label)}</option>`).join('')}</select></label>
+      </div>
+      <div class="field">Öncelik<div class="seg" id="asPri"><button type="button" data-p="0" class="on">Normal</button><button type="button" data-p="1">Önemli</button><button type="button" data-p="2" class="red">Acil</button></div><small>Bu kaynaktan gelen her şey bu öncelikle işaretlenir. Başlıktaki “istifa”, “PPK” gibi kelimeler önceliği ayrıca yükseltir.</small></div>
+      <details id="asAdv"><summary class="hint" style="cursor:pointer">Gelişmiş: yalnızca belirli bağlantılar</summary><label class="field" style="margin-top:10px">Bağlantı süzgeci <small>Sayfadaki menü bağlantılarını elemek için yol kalıbı, örn. <code>/duyurular/</code> ya da <code>/haber</code></small><input type="text" id="asInc" placeholder="/haberler/" autocomplete="off"></label></details>
+      <div id="asMsg"></div>
+      <div class="row end"><button class="btn ghost" value="close">Vazgeç</button><button type="button" class="btn red" id="asSave">Ekle ve tara</button></div>`);
+    const paint = () => {
+      $$('#asTypes .type').forEach((b) => b.classList.toggle('on', b.dataset.k === kind));
+      const k = KINDS.find((x) => x.id === kind);
+      $('#asAdv').hidden = kind !== 'linkwatch';
+      $('#asSave').disabled = !k.ok;
+      $('#asMsg').innerHTML = !k.ok ? '<div class="note warn">Instagram, Facebook ve TikTok paylaşımları oturum açmadan ve ücretsiz okunamıyor. Kurumun web sitesi, X hesabı ya da YouTube kanalı varsa onu ekleyin.</div>'
+        : kind === 'xaccount' ? '<div class="note">X hesapları iki yoldan izlenir: hesap takibindeki “X\'te canlı” düğmesi her zaman çalışır; toplayıcı ayrıca hesabı deneysel olarak okur, X sınırladığında beklenir.</div>'
+        : kind === 'linkwatch' ? '<div class="note">Sayfa ilk taramada kayda alınır; ondan sonra sayfada beliren her yeni bağlantı akışa düşer. En iyi sonuç için kurumun “Haberler” ya da “Duyurular” sayfasının adresini verin.</div>' : '';
+    };
+    paint();
+    $('#asTypes').onclick = (e) => { const b = e.target.closest('[data-k]'); if (b) { kind = b.dataset.k; paint(); } };
+    $('#asPri').onclick = (e) => { const b = e.target.closest('[data-p]'); if (b) $$('#asPri button').forEach((x) => x.classList.toggle('on', x === b)); };
+    $('#asIn').addEventListener('input', () => {
+      det = detectKind($('#asIn').value);
+      if (det) {
+        kind = det.kind; paint();
+        $('#asDet').innerHTML = `Algılanan tür: <b>${esc(KINDS.find((k) => k.id === det.kind).name)}</b>${det.x ? ` · @${esc(det.x)}` : ''}`;
+        if (!$('#asName').dataset.touched) {
+          $('#asName').value = det.x ? '@' + det.x : det.url ? new URL(det.url).hostname.replace(/^www\./, '') : '';
+          if (/\.gov\.tr$|\.bel\.tr$/.test($('#asName').value)) $('#asCat').value = /\.bel\.tr$|^[a-z]+\.gov\.tr$/.test($('#asName').value) ? 'yerel' : 'devlet';
+        }
+      } else $('#asDet').textContent = 'Türü yapıştırdığınız adresten tanırım.';
+    });
+    $('#asName').addEventListener('input', () => ($('#asName').dataset.touched = '1'));
+    $('#asSave').onclick = async () => {
+      const raw = $('#asIn').value.trim();
+      det = detectKind(raw);
+      if (!det) return toast('Geçerli bir adres ya da hesap girin');
+      if (kind === 'xaccount' && !det.x) return toast('X hesabı için @kullaniciadi ya da x.com/kullaniciadi girin');
+      const name = $('#asName').value.trim() || det.x || new URL(det.url).hostname;
+      const entry = {
+        id: 'u-' + slug(det.x || name) + '-' + Date.now().toString(36).slice(-4),
+        name, type: kind, cat: $('#asCat').value, pri: +($('#asPri .on')?.dataset.p || 0),
+        ...(kind === 'xaccount' ? { x: det.x } : { url: det.url }),
+        ...(kind === 'linkwatch' && $('#asInc').value.trim() ? { include: $('#asInc').value.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&') } : {}),
+        added: new Date().toISOString(),
+      };
+      $('#asSave').disabled = true; $('#asSave').textContent = 'Kaydediliyor…';
+      const res = await saveUserSources((list) => [...list, entry], `Kaynak eklendi: ${name}`);
+      if (res.ok) {
+        S.pendingSources.push(entry); LS.set('pendingSources', S.pendingSources);
+        dlg.close(); go('sources'); toast('Eklendi. İlk tarama 1–3 dakika içinde yapılacak.');
+      } else {
+        $('#asSave').disabled = false; $('#asSave').textContent = 'Ekle ve tara';
+        $('#asMsg').innerHTML = res.html;
+      }
+    };
+    setTimeout(() => $('#asIn')?.focus(), 50);
+  }
+
+  // GitHub üzerinden config/user-sources.json güncellenir; değişiklik toplayıcıyı kendiliğinden başlatır.
+  const b64 = (str) => btoa(unescape(encodeURIComponent(str)));
+  const unb64 = (str) => decodeURIComponent(escape(atob(str.replace(/\n/g, ''))));
+  async function saveUserSources(mutate, message) {
+    const token = LS.get('ghToken', ''), repo = LS.get('ghRepo', '') || S.cfg.repo;
+    const preview = (list) => esc(JSON.stringify({ sources: list }, null, 2));
+    if (!token || !repo) {
+      return { ok: false, html: `<div class="note warn">Kaynağı kaydetmek için Ayarlar’a depo adı ve GitHub anahtarı girmeniz gerekiyor. Anahtarın <b>Contents: Read and write</b> ve <b>Actions: Read and write</b> izinleri olmalı.</div><div class="row"><button type="button" class="btn ghost" id="goSet">Ayarları aç</button></div>` };
+    }
+    const api = `https://api.github.com/repos/${repo}/contents/config/user-sources.json`;
+    const H = { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json' };
+    try {
+      let sha, data = { _aciklama: 'Panelden eklenen kaynaklar.', sources: [] };
+      const g = await fetch(api + '?ref=main', { headers: H, cache: 'no-store' });
+      if (g.ok) { const j = await g.json(); sha = j.sha; try { data = JSON.parse(unb64(j.content)); } catch { /* bozuksa sıfırdan */ } }
+      else if (g.status !== 404) throw Object.assign(new Error('read'), { status: g.status });
+      data.sources = mutate(data.sources || []);
+      const p = await fetch(api, { method: 'PUT', headers: { ...H, 'Content-Type': 'application/json' }, body: JSON.stringify({ message, content: b64(JSON.stringify(data, null, 2) + '\n'), sha, branch: 'main' }) });
+      if (!p.ok) throw Object.assign(new Error('write'), { status: p.status, gh: (await p.json().catch(() => ({}))).message });
+      return { ok: true };
+    } catch (e) {
+      const why = e.status === 401 ? 'Anahtar tanınmadı (yanlış kopyalanmış ya da süresi dolmuş olabilir).'
+        : e.status === 403 || e.status === 404 ? 'Anahtarın bu depoya yazma izni yok. GitHub’da anahtarı düzenleyip <b>Repository permissions → Contents: Read and write</b> izni ekleyin.'
+        : e.status === 409 ? 'Dosya aynı anda değişti; bir kez daha deneyin.'
+        : e.status ? `GitHub yanıtı ${e.status}${e.gh ? ': ' + esc(e.gh) : ''}` : 'GitHub’a bağlanılamadı.';
+      return { ok: false, html: `<div class="note warn">${why}</div>` };
+    }
+  }
+  async function removeUserSource(id) {
+    const s = SRC[id] || S.pendingSources.find((p) => p.id === id);
+    openDialog(`<h3>Kaynak kaldırılsın mı?</h3><p><b>${esc(s?.name || id)}</b> artık taranmayacak. Daha önce akışa düşen bildirimler kalır.</p><div id="rmMsg"></div><div class="row end"><button class="btn ghost" value="close">Vazgeç</button><button type="button" class="btn red" id="rmOk">Kaldır</button></div>`);
+    $('#rmOk').onclick = async () => {
+      $('#rmOk').disabled = true;
+      const res = await saveUserSources((list) => list.filter((x) => x.id !== id), `Kaynak kaldırıldı: ${s?.name || id}`);
+      if (res.ok) { S.pendingSources = S.pendingSources.filter((p) => p.id !== id); LS.set('pendingSources', S.pendingSources); dlg.close(); toast('Kaldırıldı. Bir sonraki taramadan itibaren listeden çıkar.'); renderSources(); }
+      else { $('#rmOk').disabled = false; $('#rmMsg').innerHTML = res.html; }
     };
   }
+  $('#dlgBody').addEventListener('click', (e) => { if (e.target.id === 'goSet') settingsDialog(); });
 
   function notifyDialog() {
     const n = S.notif;
     const perm = 'Notification' in window ? Notification.permission : 'unsupported';
     openDialog(`<h3>Bildirimler</h3>
-      <p>Bu sayfa açıkken yeni bildirimler masaüstü/mobil bildirim ve ses ile gelir. Sayfa kapalıyken anlık bildirim için Telegram botu ya da ntfy uygulaması kullanılır (kurulum kılavuzunda).</p>
-      <label class="tog"><input type="checkbox" id="nOn" ${n.enabled ? 'checked' : ''}> Tarayıcı bildirimlerini aç</label>
-      <label class="tog"><input type="checkbox" id="nSound" ${n.sound ? 'checked' : ''}> Sesli uyarı</label>
+      <p>Sayfa açıkken yeni bildirimler ekranınıza ve sesli uyarıyla gelir. Sayfa kapalıyken anlık bildirim için Telegram botu ya da ntfy kullanılır.</p>
+      <label class="tog"><input type="checkbox" id="nOn" ${n.enabled ? 'checked' : ''}><span>Tarayıcı bildirimlerini aç</span></label>
+      <label class="tog"><input type="checkbox" id="nSound" ${n.sound ? 'checked' : ''}><span>Sesli uyarı</span></label>
       <label class="field">Hangi öncelikte?<select id="nPri">${PRI.map((p, i) => `<option value="${i}" ${n.minPri === i ? 'selected' : ''}>${p}${i ? ' ve üstü' : ' (hepsi)'}</option>`).join('')}</select></label>
       <div class="field">Hangi ekranlar için?<div class="checks">${allViews().map((v) => `<label><input type="checkbox" name="nv" value="${esc(v.id)}" ${(n.views || []).includes(v.id) ? 'checked' : ''}>${esc(v.name)}</label>`).join('')}</div></div>
       <p>İzin durumu: <b>${{ granted: 'izin verildi', denied: 'engellendi (tarayıcı ayarlarından açın)', default: 'henüz sorulmadı', unsupported: 'bu tarayıcı desteklemiyor (iPhone’da önce “Ana Ekrana Ekle”)' }[perm]}</b></p>
-      <div class="row end"><button type="button" class="btn ghost" id="nTest">Test bildirimi</button><button type="button" class="btn red" id="nSave">Kaydet</button></div>`);
+      <div class="row end"><button type="button" class="btn ghost" id="nTest">Test et</button><button type="button" class="btn red" id="nSave">Kaydet</button></div>`);
     $('#nSave').onclick = async () => {
       S.notif = { enabled: $('#nOn').checked, sound: $('#nSound').checked, minPri: +$('#nPri').value, views: $$('input[name=nv]:checked').map((i) => i.value) };
       if (!S.notif.views.length) S.notif.views = ['all'];
@@ -532,131 +669,168 @@
   }
 
   function settingsDialog() {
-    const rows = S.cfg.sources.map((s) => {
-      const h = S.health[s.id] || {}; const st = healthState(s);
-      return `<tr><td><span class="st ${st}"></span><a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.name)}</a><div class="hint">${esc(CAT[s.cat]?.label || '')} · ${esc(s.type)}</div></td>
-        <td>${!s.enabled ? `<span class="hint">Kapalı${s.note ? ': ' + esc(s.note) : ''}</span>` : h.ok === false ? `<b style="color:var(--red)">${esc(h.err || 'Hata')}</b>${h.lastOk ? `<div class="hint">Son başarılı: ${esc(ago(h.lastOk))}</div>` : ''}` : h.at ? `${h.lastNew ? 'Son yeni: ' + esc(ago(h.lastNew)) : 'Henüz yeni yok'}${h.note ? `<div class="hint">${esc(h.note)}</div>` : ''}` : '<span class="hint">Bekleniyor</span>'}</td>
-        <td><label class="tog"><input type="checkbox" data-mute="${esc(s.id)}" ${S.muted.has(s.id) ? '' : 'checked'}> Göster</label></td></tr>`;
-    }).join('');
-    openDialog(`<h3>Ayarlar ve kaynaklar</h3>
-      <div class="row"><label class="field">Tema<select id="sTheme"><option value="">Sistem</option><option value="light" ${S.theme === 'light' ? 'selected' : ''}>Açık</option><option value="dark" ${S.theme === 'dark' ? 'selected' : ''}>Koyu</option></select></label>
-      <button type="button" class="btn ghost" id="sNotif">Bildirim ayarları</button><button type="button" class="btn ghost" id="sViews">Ekranlar</button><button type="button" class="btn ghost" id="sCols">Sütun ekranlarını seç</button></div>
-      <div class="field">Anında tarama (isteğe bağlı) — GitHub depo adı ve yalnızca “Actions: Read and write” yetkili ince ayarlı anahtar (fine-grained token). Anahtar yalnızca bu tarayıcıda saklanır.
-        <div class="row"><input type="text" id="sRepo" value="${esc(LS.get('ghRepo', '') || S.cfg.repo || '')}" placeholder="kullanici/resmi-akis" autocomplete="off"><input type="text" id="sToken" value="${esc(LS.get('ghToken', '') ? '••••••••' : '')}" placeholder="github_pat_…" autocomplete="off"></div></div>
-      <div class="field">Ekip listesi (Ata düğmesi için; satır başına: Ad; telegram_kullanıcı; 905xx telefon)<textarea id="sTeam" placeholder="Gündem masası; gundem_masasi; 905551112233">${esc(S.team.map((t) => [t.name, t.telegram || '', t.whatsapp || ''].join('; ')).join('\n'))}</textarea></div>
-      <div class="field">Kaynaklar (${S.cfg.sources.filter((s) => s.enabled).length} etkin) — işareti kaldırdığınız kaynak sizin ekranınızda gizlenir<div class="tbl"><table><thead><tr><th>Kaynak</th><th>Durum</th><th></th></tr></thead><tbody>${rows}</tbody></table></div></div>
-      <p>Kaynak eklemek, kaldırmak ya da bildirim kuralını değiştirmek için GitHub deposundaki <b>config/sources.json</b> ve <b>config/settings.json</b> dosyalarını düzenleyin.</p>
+    openDialog(`<h3>Ayarlar</h3>
+      <div class="row" style="align-items:end"><label class="field" style="flex:1 1 160px">Tema<select id="sTheme"><option value="">Sistem</option><option value="light" ${S.theme === 'light' ? 'selected' : ''}>Açık</option><option value="dark" ${S.theme === 'dark' ? 'selected' : ''}>Koyu</option></select></label>
+      <button type="button" class="btn ghost" id="sNotif">Bildirimler</button><button type="button" class="btn ghost" id="sCols">Sütun ekranları</button><button type="button" class="btn ghost" id="sImport">Ekran kodu ekle</button></div>
+      <div class="field">GitHub bağlantısı <small>“Şimdi tara” ve “Kaynak ekle” için. Anahtar yalnızca bu tarayıcıda saklanır. İzinler: Actions ve Contents için Read and write.</small>
+        <div class="row"><input type="text" id="sRepo" value="${esc(LS.get('ghRepo', '') || S.cfg.repo || '')}" placeholder="kullanici/resmi-akis" autocomplete="off" style="flex:1 1 200px"><input type="text" id="sToken" value="${LS.get('ghToken', '') ? '••••••••' : ''}" placeholder="github_pat_…" autocomplete="off" style="flex:1 1 200px"></div></div>
+      <div class="field">Ekip listesi <small>“Ata” düğmesi için; satır başına: Ad; telegram_kullanıcı; 905xx telefon</small><textarea id="sTeam" placeholder="Gündem masası; gundem_masasi; 905551112233">${esc(S.team.map((t) => [t.name, t.telegram || '', t.whatsapp || ''].join('; ')).join('\n'))}</textarea></div>
       <div class="row end"><button type="button" class="btn ghost" id="sClear">Okundu işaretlerini sıfırla</button><button type="button" class="btn red" id="sSave">Kaydet</button></div>`);
     $('#sNotif').onclick = notifyDialog;
-    $('#sViews').onclick = viewsDialog;
     $('#sCols').onclick = colsDialog;
-    $('#sClear').onclick = () => { S.read.clear(); S.done.clear(); LS.set('read', []); LS.set('done', []); renderFeed(); updateTitle(); toast('Sıfırlandı'); };
+    $('#sImport').onclick = () => { openDialog(`<h3>Ekran kodu ekle</h3><label class="field">Paylaşım kodu<textarea id="vCode"></textarea></label><div class="row end"><button class="btn ghost" value="close">Vazgeç</button><button type="button" class="btn red" id="vImp">Ekle</button></div>`); $('#vImp').onclick = () => { if (importView($('#vCode').value)) dlg.close(); }; };
+    $('#sClear').onclick = () => { S.read.clear(); S.done.clear(); LS.set('read', []); LS.set('done', []); renderAll(); toast('Sıfırlandı'); };
     $('#sSave').onclick = () => {
       S.theme = $('#sTheme').value; LS.set('theme', S.theme); applyTheme();
       LS.set('ghRepo', $('#sRepo').value.trim());
       const tk = $('#sToken').value.trim(); if (tk && !tk.startsWith('•')) LS.set('ghToken', tk); if (!tk) LS.set('ghToken', '');
       S.team = $('#sTeam').value.split('\n').map((l) => l.split(';').map((x) => x.trim())).filter((p) => p[0]).map(([name, telegram, whatsapp]) => ({ name, telegram, whatsapp }));
       LS.set('team', S.team);
-      S.muted = new Set($$('[data-mute]').filter((c) => !c.checked).map((c) => c.dataset.mute)); LS.set('muted', [...S.muted]);
       dlg.close(); renderAll(); toast('Ayarlar kaydedildi');
     };
   }
-
   function colsDialog() {
     const cur = S.colViews || ['hot', 'cat-devlet', 'cat-ekonomi', 'cat-borsa', 'cat-spor', 'cat-afet'];
-    openDialog(`<h3>Sütun görünümü</h3><p>Masa ekranında yan yana izlenecek akışları seçin (geniş ekranlar için).</p>
+    openDialog(`<h3>Sütun görünümü</h3><p>Masa monitöründe yan yana izlenecek akışları seçin.</p>
       <div class="checks">${allViews().map((v) => `<label><input type="checkbox" name="cv" value="${esc(v.id)}" ${cur.includes(v.id) ? 'checked' : ''}>${esc(v.name)}</label>`).join('')}</div>
       <div class="row end"><button type="button" class="btn red" id="cSave">Kaydet</button></div>`);
-    $('#cSave').onclick = () => { S.colViews = $$('input[name=cv]:checked').map((i) => i.value); LS.set('colViews', S.colViews); S.colmode = true; LS.set('colmode', true); dlg.close(); renderAll(); };
+    $('#cSave').onclick = () => { S.colViews = $$('input[name=cv]:checked').map((i) => i.value); LS.set('colViews', S.colViews); S.colmode = true; LS.set('colmode', true); dlg.close(); go('feed'); };
   }
 
-  // ------------------------------------------------------------ durum değişimi
-  function setView(id) { S.view = id; S.limit = 150; LS.set('view', id); if (location.hash !== '#' + id && /^[\w-]+$/.test(id)) history.replaceState(null, '', '#' + id); renderViews(); renderFeed(); $('#feedcol').scrollTop = 0; }
-  function setTab(t) {
-    S.tab = t;
-    $('#app').classList.toggle('tab-trends', t === 'trends');
-    $$('#tabbar button').forEach((b) => b.classList.toggle('on', b.dataset.tab === t));
-    if (t === 'views') viewsDialog();
-    if (t === 'settings') settingsDialog();
+  // ------------------------------------------------------------ elle tarama
+  async function scan() {
+    const btn = $('#btnScan');
+    const token = LS.get('ghToken', ''), repo = LS.get('ghRepo', '') || S.cfg.repo;
+    if (btn.classList.contains('spin')) return;
+    btn.classList.add('spin');
+    if (!token || !repo) {
+      const n = await refresh(); btn.classList.remove('spin');
+      return toast(n ? `${n} yeni bildirim` : 'Akış güncel. Anında tarama için Ayarlar’dan GitHub anahtarı girin.');
+    }
+    try {
+      const r = await fetch(`https://api.github.com/repos/${repo}/actions/workflows/${S.cfg.workflow || 'collect.yml'}/dispatches`, {
+        method: 'POST', headers: { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json', 'Content-Type': 'application/json' }, body: JSON.stringify({ ref: 'main' }),
+      });
+      if (r.status !== 204) {
+        const gh = (await r.json().catch(() => ({}))).message || '';
+        throw Object.assign(new Error(r.status === 401 ? 'Anahtar tanınmadı: yanlış ya da eksik kopyalanmış, silinmiş veya süresi dolmuş olabilir' : r.status === 403 ? 'Anahtarın izni yetmiyor: Actions “Read and write” olmalı ve resmi-akis deposu seçilmiş olmalı' : r.status === 404 ? 'Depo bulunamadı ya da anahtar bu depoyu göremiyor' : `GitHub yanıtı ${r.status}`), { gh, status: r.status });
+      }
+      toast('Tarama başlatıldı, 1–3 dakika içinde akışa düşer');
+      const before = S.generated, t0 = Date.now();
+      const poll = async () => {
+        try { const m = await getJSON('meta.json'); if (m.generated !== before) { const n = await refresh(); btn.classList.remove('spin'); toast(`Tarama tamamlandı · ${n} yeni bildirim`); return; } } catch { /* tekrar */ }
+        if (Date.now() - t0 > 6 * 60e3) { btn.classList.remove('spin'); return toast('Tarama sürüyor; sonuç kendiliğinden gelecek'); }
+        setTimeout(poll, 15000);
+      };
+      setTimeout(poll, 30000);
+    } catch (e) {
+      btn.classList.remove('spin');
+      if (!e.status) return toast(e.message);
+      openDialog(`<h3>Tarama başlatılamadı</h3><p><b>${esc(e.message)}</b></p><p>GitHub yanıtı: HTTP ${esc(e.status)}${e.gh ? ` · “${esc(e.gh)}”` : ''}</p><div class="row end"><button type="button" class="btn ghost" id="goSet">Ayarları aç</button><button class="btn" value="close">Kapat</button></div>`);
+    }
   }
+
+  // ------------------------------------------------------------ gezinme
+  function go(page, view) {
+    S.page = page;
+    if (view) { S.view = view; S.limit = 150; LS.set('view', view); }
+    if (page === 'feed' && view) { S.colmode = false; LS.set('colmode', false); }
+    const hash = page === 'sources' ? 'kaynaklar' : S.view;
+    if (/^[\w-]+$/.test(hash) && location.hash !== '#' + hash) history.replaceState(null, '', '#' + hash);
+    closeDrawers();
+    syncControls(); renderNav(); renderMain();
+    ($(page === 'sources' ? '#sourcesView' : '#feedView')).scrollTop = 0;
+  }
+  function closeDrawers() { $('#app').classList.remove('nav-open', 'rail-open'); $('#scrim').hidden = true; }
   function applyTheme() { if (S.theme) document.documentElement.dataset.theme = S.theme; else delete document.documentElement.dataset.theme; }
-  function toLocalInput(d) { const x = new Date(d.getTime() - d.getTimezoneOffset() * 60000); return x.toISOString().slice(0, 16); }
+  const toLocalInput = (d) => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
 
   // ------------------------------------------------------------ olaylar
-  $('#views').addEventListener('click', (e) => {
+  $('#navList').addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b) return;
     if (b.dataset.act === 'newview') return editView();
-    if (b.dataset.view) { if (S.colmode) { S.colmode = false; LS.set('colmode', false); syncControls(); } setView(b.dataset.view); }
+    if (b.dataset.view) go('feed', b.dataset.view);
   });
-  $('#views').addEventListener('dblclick', (e) => { const b = e.target.closest('[data-view]'); if (b && b.dataset.view.startsWith('u-')) editView(b.dataset.view); });
-  $('#rangeChips').addEventListener('click', async (e) => {
+  $('#navList').addEventListener('dblclick', (e) => { const b = e.target.closest('[data-view]'); if (b && b.dataset.view.startsWith('u-')) editView(b.dataset.view); });
+  $('#rangeSeg').addEventListener('click', (e) => {
     const r = e.target.closest('button')?.dataset.r; if (!r) return;
-    S.range = r; LS.set('range', r);
-    if (r === 'custom') {
-      if (!S.from) { S.from = new Date(Date.now() - 24 * 3600e3); S.to = new Date(); }
-      $('#from').value = toLocalInput(S.from); $('#to').value = toLocalInput(S.to);
-    } else S.arch = [];
-    syncControls(); renderFeed(); renderViews();
+    S.range = r; LS.set('range', r === 'custom' ? '72' : r);
+    if (r === 'custom') { if (!S.from) { S.from = new Date(Date.now() - 24 * 3600e3); S.to = new Date(); } $('#from').value = toLocalInput(S.from); $('#to').value = toLocalInput(S.to); }
+    else S.arch = [];
+    syncControls(); renderMain();
   });
   $('#applyRange').addEventListener('click', async () => {
     S.from = $('#from').value ? new Date($('#from').value) : null;
     S.to = $('#to').value ? new Date($('#to').value) : null;
     if (!S.from) return toast('Başlangıç zamanı seçin');
-    await loadArchive(); renderFeed();
+    await loadArchive(); renderMain();
   });
-  $('#priSeg').addEventListener('click', (e) => { const p = e.target.closest('button')?.dataset.p; if (p == null) return; S.minPri = +p; LS.set('minPri', S.minPri); syncControls(); renderFeed(); });
-  $('#unreadOnly').addEventListener('change', (e) => { S.unreadOnly = e.target.checked; renderFeed(); });
-  $('#showLow').addEventListener('change', (e) => { S.showLow = e.target.checked; LS.set('showLow', S.showLow); renderFeed(); renderViews(); });
+  $('#priSeg').addEventListener('click', (e) => { const p = e.target.closest('button')?.dataset.p; if (p == null) return; S.minPri = +p; LS.set('minPri', S.minPri); syncControls(); renderMain(); });
+  $('#unreadOnly').addEventListener('change', (e) => { S.unreadOnly = e.target.checked; renderMain(); });
+  $('#showLow').addEventListener('change', (e) => { S.showLow = e.target.checked; LS.set('showLow', S.showLow); renderAll(); });
   let qT;
-  $('#q').addEventListener('input', (e) => { clearTimeout(qT); qT = setTimeout(() => { S.q = e.target.value.trim(); S.limit = 150; renderFeed(); }, 160); });
-  $('#feed').addEventListener('click', onFeedClick);
-  $('#columns').addEventListener('click', onFeedClick);
-  $('#summary').addEventListener('click', onFeedClick);
+  $('#q').addEventListener('input', (e) => { clearTimeout(qT); qT = setTimeout(() => { S.q = e.target.value.trim(); S.limit = 150; if (S.page !== 'feed') go('feed'); else renderMain(); }, 160); });
+  for (const id of ['#feed', '#columns', '#vTools']) $(id).addEventListener('click', onFeedClick);
   $('#feed').addEventListener('auxclick', (e) => { const a = e.target.closest('[data-act=open]'); if (a) onFeedClick({ target: a }); });
-  $('#newbar').addEventListener('click', () => { S.pending = []; $('#newbar').hidden = true; renderFeed(); $('#feedcol').scrollTo({ top: 0, behavior: 'smooth' }); });
-  $('#feedcol').addEventListener('scroll', () => { if ($('#feedcol').scrollTop < 40 && S.pending.length) { S.pending = []; $('#newbar').hidden = true; renderFeed(); } }, { passive: true });
+  $('#newbar').addEventListener('click', () => { S.pending = []; $('#newbar').hidden = true; $('#feedView').scrollTo({ top: 0, behavior: 'smooth' }); });
+  $('#feedView').addEventListener('scroll', () => { if ($('#feedView').scrollTop < 60 && S.pending.length) { S.pending = []; $('#newbar').hidden = true; } }, { passive: true });
   $('#btnNotify').addEventListener('click', notifyDialog);
-  $('#btnScan').addEventListener('click', scan);
-  $('#openAccounts').addEventListener('click', accountsDialog);
-  $('#accGroups').addEventListener('click', (e) => {
-    const b = e.target.closest('[data-accview]'); if (!b) return;
-    const g = (S.cfg.accounts || []).find((x) => x.id === b.dataset.accview); if (!g) return;
-    const id = 'u-acc-' + g.id;
-    if (!S.custom.some((v) => v.id === id)) { S.custom.push({ id, name: g.name, srcs: ['x-hesaplar'], kw: g.accounts.filter((a) => a.x).map((a) => '@' + a.x), cats: [], ex: [], minPri: 0 }); LS.set('views', S.custom); }
-    if (S.colmode) { S.colmode = false; LS.set('colmode', false); }
-    setTab('feed'); setView(id); renderAll();
-  });
   $('#btnSettings').addEventListener('click', settingsDialog);
-  $('#openSources').addEventListener('click', settingsDialog);
-  $('#btnCols').addEventListener('click', () => { S.colmode = !S.colmode; LS.set('colmode', S.colmode); renderAll(); });
-  $('#brand').addEventListener('click', (e) => { e.preventDefault(); setTab('feed'); setView('all'); });
-  $('#tabbar').addEventListener('click', (e) => { const t = e.target.closest('button')?.dataset.tab; if (t) setTab(t === S.tab && t !== 'feed' ? 'feed' : t); });
-  dlg.addEventListener('close', () => { if (S.tab === 'views' || S.tab === 'settings') setTab('feed'); });
+  $('#btnScan').addEventListener('click', scan);
+  $('#btnCols').addEventListener('click', () => { S.colmode = !S.colmode; LS.set('colmode', S.colmode); go('feed'); });
+  $('#btnSources').addEventListener('click', () => go('sources'));
+  $('#btnAddSource').addEventListener('click', () => addSourceDialog());
+  $('#btnAddSource2').addEventListener('click', () => addSourceDialog());
+  $('#openAccounts').addEventListener('click', accountsDialog);
+  $('#accGroups').addEventListener('click', (e) => { const b = e.target.closest('[data-goview]'); if (b) go('feed', b.dataset.goview); });
+  $('#srcSeg').addEventListener('click', (e) => { const f = e.target.closest('button')?.dataset.f; if (f) { S.srcFilter = f; renderSources(); } });
+  $('#srcQ').addEventListener('input', (e) => { S.srcQ = e.target.value; renderSources(); });
+  $('#srcGrid').addEventListener('click', (e) => {
+    const m = e.target.closest('[data-mute]'), r = e.target.closest('[data-remove]');
+    if (m) { const id = m.dataset.mute; S.muted.has(id) ? S.muted.delete(id) : S.muted.add(id); LS.set('muted', [...S.muted]); renderSources(); renderNav(); }
+    if (r) removeUserSource(r.dataset.remove);
+  });
+  $('#brand').addEventListener('click', (e) => { e.preventDefault(); go('feed', 'all'); });
+  $('#btnMenu').addEventListener('click', () => { $('#app').classList.add('nav-open'); $('#scrim').hidden = false; });
+  $('#scrim').addEventListener('click', closeDrawers);
+  $('#tabbar').addEventListener('click', (e) => {
+    const t = e.target.closest('button')?.dataset.tab; if (!t) return;
+    if (t === 'feed') go('feed');
+    if (t === 'trends') { $('#app').classList.add('rail-open'); $('#scrim').hidden = false; }
+    if (t === 'add') addSourceDialog();
+    if (t === 'sources') go('sources');
+    if (t === 'settings') settingsDialog();
+  });
   document.addEventListener('keydown', (e) => {
-    if (e.target.matches('input, textarea, select')) { if (e.key === 'Escape' && e.target.id === 'q') { e.target.value = ''; S.q = ''; renderFeed(); e.target.blur(); } return; }
+    if (e.target.matches('input, textarea, select')) { if (e.key === 'Escape' && e.target.id === 'q') { e.target.value = ''; S.q = ''; renderMain(); e.target.blur(); } return; }
     if (e.key === '/') { e.preventDefault(); $('#q').focus(); }
-    if (e.key === 'r') refresh();
+    if (e.key === 'r') scan();
+    if (e.key === 'Escape') closeDrawers();
   });
   document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
-  window.addEventListener('hashchange', () => { const id = location.hash.slice(1); if (id.startsWith('ekran=')) importView(id); else if (allViews().some((v) => v.id === id)) setView(id); });
+  window.addEventListener('hashchange', () => {
+    const id = location.hash.slice(1);
+    if (id.startsWith('ekran=')) importView(id);
+    else if (id === 'kaynaklar') go('sources');
+    else if (allViews().some((v) => v.id === id) && id !== S.view) go('feed', id);
+  });
 
   // ------------------------------------------------------------ başlat
   (async function start() {
     applyTheme();
-    try {
-      S.cfg = await getJSON('config.json');
-    } catch { /* config yoksa boş kategorilerle devam */ }
-    CAT = catById(); SRC = srcById();
+    try { S.cfg = await getJSON('config.json'); } catch { /* boş */ }
+    indexCfg();
     $('#siteTitle').textContent = S.cfg.siteTitle || 'Resmî Akış';
     const h = location.hash.slice(1);
     if (h.startsWith('ekran=')) importView(h);
+    else if (h === 'kaynaklar') S.page = 'sources';
     else if (h && allViews().some((v) => v.id === h)) S.view = h;
     if (!allViews().some((v) => v.id === S.view)) S.view = 'all';
     if (S.range === 'custom') S.range = '72';
     syncControls();
     await refresh(true);
-    setInterval(() => refresh(), 60000);
-    setInterval(renderLive, 30000);
+    setInterval(() => refresh(), POLL_MS);
+    setInterval(renderStatus, 20000);
     if ('serviceWorker' in navigator && location.protocol === 'https:' && window.top === window) navigator.serviceWorker.register('sw.js').catch(() => {});
   })();
 }

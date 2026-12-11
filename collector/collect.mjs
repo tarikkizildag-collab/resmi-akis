@@ -23,6 +23,19 @@ const writeJSON = (p, o, pretty = false) => { fs.mkdirSync(path.dirname(p), { re
 const cfg = readJSON(path.join(ROOT, 'config/sources.json'));
 const settings = readJSON(path.join(ROOT, 'config/settings.json'));
 const accounts = readJSON(path.join(ROOT, 'config/accounts.json'), { groups: [] });
+// Panelden eklenen kaynaklar: web/RSS/YouTube/Telegram kaynak listesine, X hesapları hesap takibine eklenir.
+const userCfg = readJSON(path.join(ROOT, 'config/user-sources.json'), { sources: [] });
+const USER_TYPES = new Set(['linkwatch', 'rss', 'youtube', 'telegram']);
+for (const u of userCfg.sources || []) {
+  if (!u || !u.id || u.enabled === false) continue;
+  if (u.type === 'xaccount' && u.x) {
+    let g = accounts.groups.find((x) => x.id === 'eklenen');
+    if (!g) accounts.groups.push((g = { id: 'eklenen', name: 'Eklediğim hesaplar', cat: u.cat || 'devlet', pri: 0, accounts: [] }));
+    if (!g.accounts.some((a) => a.x?.toLowerCase() === u.x.toLowerCase())) g.accounts.push({ name: u.name || '@' + u.x, x: u.x, cat: u.cat, pri: u.pri ?? 0, fast: !!u.fast, user: true, uid: u.id });
+  } else if (USER_TYPES.has(u.type) && /^https?:\/\//.test(u.url || '') && !cfg.sources.some((s) => s.id === u.id)) {
+    cfg.sources.push({ id: u.id, name: u.name || new URL(u.url).hostname, type: u.type, url: u.url, cat: u.cat || 'devlet', pri: u.pri ?? 0, include: u.include || undefined, user: true });
+  }
+}
 const catIds = new Set(cfg.categories.map((c) => c.id));
 const now = new Date();
 const keepMs = (settings.keepHoursInLatest ?? 72) * 3600e3;
@@ -151,7 +164,7 @@ if (!DRY) {
   writeJSON(path.join(PUB, 'config.json'), {
     siteTitle: settings.siteTitle,
     categories: cfg.categories,
-    sources: cfg.sources.map(({ id, name, type, url, cat, pri, enabled, note }) => ({ id, name, type, url, cat, pri, enabled: enabled !== false, note })),
+    sources: cfg.sources.map(({ id, name, type, url, cat, pri, enabled, note, user }) => ({ id, name, type, url, cat, pri, enabled: enabled !== false, note, user: user || undefined })),
     team: settings.team || [],
     accounts: accounts.groups || [],
     workflow: 'collect.yml',
