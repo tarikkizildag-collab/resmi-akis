@@ -1,9 +1,14 @@
 name: Resmî Akış toplayıcı
 
+# Çalışma düzeni:
+#  · Her tur bittikten sonra "sonraki-tur" işi ~8 dk bekleyip bir sonraki turu kendisi başlatır (zincir).
+#    Böylece GitHub'ın sık sık geciken/atlanan zamanlayıcısına bağlı kalınmaz; aralık ~10 dakikadır.
+#  · Zincir herhangi bir nedenle koparsa aşağıdaki zamanlayıcı yedek olarak yeniden başlatır.
+#  · Panelden "Şimdi tara" ile başlatılan tur beklemeden çalışır; ikinci bir zincir oluşmaz.
 on:
   schedule:
-    - cron: "*/10 * * * *"   # 10 dakikada bir (GitHub yoğunlukta birkaç dakika geciktirebilir)
-  workflow_dispatch: {}       # Actions sekmesinden elle çalıştırma
+    - cron: "*/15 * * * *"   # yedek (GitHub yoğunlukta geciktirebilir)
+  workflow_dispatch: {}
   push:
     branches: [main]
     paths: ["web/**", "config/**", "collector/**", ".github/workflows/**"]
@@ -12,15 +17,15 @@ permissions:
   contents: write
   pages: write
   id-token: write
-
-concurrency:
-  group: resmi-akis
-  cancel-in-progress: false
+  actions: write
 
 jobs:
   collect:
     runs-on: ubuntu-latest
     timeout-minutes: 9
+    concurrency:
+      group: resmi-akis-collect
+      cancel-in-progress: false
     environment:
       name: github-pages
       url: ${{ steps.deploy.outputs.page_url }}
@@ -72,3 +77,25 @@ jobs:
           path: _site
       - id: deploy
         uses: actions/deploy-pages@v4
+
+  sonraki-tur:
+    needs: collect
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Bekle ve sonraki turu başlat (zaten bekleyen tur varsa başlatma)
+        run: |
+          sleep 480
+          others=$(gh run list --workflow collect.yml --limit 20 --json databaseId,status \
+            --jq "[.[] | select(.databaseId != ${{ github.run_id }}) | select(.status == \"queued\" or .status == \"in_progress\" or .status == \"waiting\" or .status == \"pending\" or .status == \"requested\")] | length")
+          echo "Bekleyen/çalışan başka tur: $others"
+          if [ "$others" = "0" ]; then
+            gh workflow run collect.yml --ref main
+            echo "Sonraki tur başlatıldı."
+          else
+            echo "Başka tur zaten var; zincir onunla devam edecek."
+          fi
