@@ -152,7 +152,7 @@ h1,h2,h3,.brand,.time,.num{font-family:"Schibsted Grotesk",Inter,system-ui,sans-
 .acts button,.acts a{height:30px;padding:0 10px;display:inline-flex;align-items:center;gap:5px;border:1px solid var(--rule);background:var(--bg);border-radius:8px;font-size:12.5px;font-weight:500;color:var(--ink2);text-decoration:none;white-space:nowrap}
 .acts button:hover,.acts a:hover{border-color:var(--rule2);color:var(--ink)}
 .acts .on{background:var(--green);border-color:var(--green);color:#fff}
-@media (hover:hover) and (min-width:760px){.acts{position:absolute;right:18px;top:10px;margin:0;padding:3px;background:var(--bg);border:1px solid var(--rule);border-radius:10px;box-shadow:var(--pop);opacity:0;transform:translateY(-3px);transition:opacity .12s,transform .12s;pointer-events:none}.acts button,.acts a{border:0}.it:hover .acts,.it:focus-within .acts{opacity:1;transform:none;pointer-events:auto}}
+@media (hover:hover) and (min-width:760px){.it:hover,.it:focus-within{z-index:3}.acts{position:absolute;right:18px;top:-16px;margin:0;padding:3px;background:var(--bg);border:1px solid var(--rule);border-radius:10px;box-shadow:var(--pop);opacity:0;transform:translateY(-3px);transition:opacity .12s,transform .12s;pointer-events:none}.acts button,.acts a{border:0}.it:hover .acts,.it:focus-within .acts{opacity:1;transform:none;pointer-events:auto}}
 @media (hover:none){.acts{display:none}.it.open .acts{display:flex}}
 .empty{padding:70px 24px;text-align:center;color:var(--muted);list-style:none}
 .empty b{display:block;color:var(--ink);font:700 19px "Schibsted Grotesk",sans-serif;margin-bottom:6px}
@@ -294,3 +294,20 @@ h1,h2,h3,.brand,.time,.num{font-family:"Schibsted Grotesk",Inter,system-ui,sans-
   .srcgrid{padding:14px}
   .tk-label{padding-left:12px}
 }
+
+/* ---------- ekip durumları */
+:root{--st-alindi:light-dark(#1d4ed8,#7aa2ff);--st-teyit:light-dark(#a15c00,#f2a93b);--st-yayinda:light-dark(#15803d,#3ccf7e);--st-pas:light-dark(#6b6f76,#8f949b)}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.stsel select{height:38px;border:1px solid var(--rule);border-radius:10px;background:var(--surface);padding:0 30px 0 11px;font-size:13px;font-weight:500;color:var(--ink2)}
+.stb{display:inline-flex;align-items:center;gap:5px;font:600 11.5px/20px Inter,sans-serif;padding:0 8px;border-radius:10px;white-space:nowrap;color:var(--sc);background:color-mix(in srgb,var(--sc) 12%,var(--bg));border:1px solid color-mix(in srgb,var(--sc) 28%,transparent)}
+.stb::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--sc)}
+.stb small{font-weight:500;opacity:.8}
+.it.st-pas{opacity:.5}
+.it.st-yayinda .ttl{color:var(--muted)}
+.sts{display:inline-flex;gap:2px;padding-right:4px;margin-right:2px;border-right:1px solid var(--rule)}
+.acts .sbtn{color:var(--sc)!important;font-weight:600}
+.acts .sbtn.on{background:var(--sc)!important;color:#fff!important;border-color:var(--sc)!important}
+.acts .sbtn.on.s-pas{color:var(--bg)!important}
+@media (hover:none){.sts{border-right:0}}
+.codebox{font:600 15px/1.4 ui-monospace,Menlo,monospace;padding:12px 14px;border-radius:10px;background:var(--surface);border:1px dashed var(--rule2);word-break:break-all;user-select:all}
+.stats{display:flex;flex-wrap:wrap;gap:6px}

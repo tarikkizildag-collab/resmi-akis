@@ -8,6 +8,7 @@ import { FETCHERS } from './fetchers.mjs';
 import { errMsg } from './http.mjs';
 import { hash, makeMatcher, istanbulDay, pool } from './util.mjs';
 import { sendNotifications } from './notify.mjs';
+import { syncStatuses } from './status.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DATA = path.resolve(process.env.DATA_DIR || path.join(ROOT, 'data'));
@@ -178,5 +179,9 @@ if (!DRY) {
   if (!NO_NOTIFY && !firstRun && added.length) {
     try { await sendNotifications(added, { settings, sources: cfg.sources }); } catch (e) { console.log('  ! bildirim hatası:', errMsg(e)); }
   } else if (firstRun) console.log('  (ilk çalışma: bildirim gönderilmedi)');
+  if (process.env.RA_MASA_KODU) {
+    try { const r = await syncStatuses(PUB, process.env.RA_MASA_KODU); console.log(`  ⚑ ekip durumları: ${r.total} kayıt (${r.merged} güncellendi)`); }
+    catch (e) { console.log('  ! ekip durumları alınamadı:', errMsg(e)); }
+  }
   writeJSON(path.join(DATA, 'state.json'), state);
 }

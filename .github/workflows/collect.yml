@@ -52,6 +52,7 @@ jobs:
           TELEGRAM_CHAT_SPOR: ${{ secrets.TELEGRAM_CHAT_SPOR }}
           TELEGRAM_CHAT_EKONOMI: ${{ secrets.TELEGRAM_CHAT_EKONOMI }}
           NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+          RA_MASA_KODU: ${{ secrets.RA_MASA_KODU }}
         run: node collector/collect.mjs
 
       - name: Veri dalını kaydet (tek commit, geçmiş şişmez)

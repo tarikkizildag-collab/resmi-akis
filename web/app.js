@@ -25,6 +25,7 @@
     notif: LS.get('notif', { enabled: false, sound: true, minPri: 1, views: ['all'] }),
     team: LS.get('team', []), theme: LS.get('theme', ''),
     pendingSources: LS.get('pendingSources', []),
+    masa: LS.get('masaKodu', ''), me: LS.get('editorName', ''), stFilter: '', statuses: new Map(), live: 'off',
     fresh: new Set(), arrived: new Set(), pending: [], limit: 150, srcFilter: 'all', srcQ: '',
   };
   let CAT = {}, SRC = {};
@@ -36,6 +37,119 @@
     const w = String(name).replace(/[—–(),.:'’"]/g, ' ').split(/\s+/).filter((x) => x && !/^(ve|ile|de|da|bak\.?|t\.c\.?)$/i.test(x));
     return ((w[0]?.[0] || '?') + (w[1]?.[0] || '')).toLocaleUpperCase('tr-TR');
   };
+
+  // ------------------------------------------------------------ ekip durumları (ntfy.sh canlı kanal + şifreli kalıcı kayıt)
+  const STATUSES = [
+    { id: 'alindi', label: 'Alındı', short: 'Al' },
+    { id: 'teyit', label: 'Teyit bekleniyor', short: 'Teyit' },
+    { id: 'yayinda', label: 'Yayında', short: 'Yayında' },
+    { id: 'pas', label: 'Pas', short: 'Pas' },
+  ];
+  const ST = Object.fromEntries(STATUSES.map((x) => [x.id, x]));
+  const enc8 = (s) => new TextEncoder().encode(s);
+  const sha = async (s) => new Uint8Array(await crypto.subtle.digest('SHA-256', enc8(s)));
+  const hex = (u) => [...u].map((b) => b.toString(16).padStart(2, '0')).join('');
+  async function topicFor(code) { return 'ra' + hex(await sha('topic:' + code)).slice(0, 40); }
+  async function loadPersistedStatuses() {
+    if (!S.masa || !crypto.subtle) return;
+    try {
+      const enc = await getJSON('status.enc.json');
+      const key = await crypto.subtle.importKey('raw', await sha('key:' + S.masa), 'AES-GCM', false, ['decrypt']);
+      const iv = Uint8Array.from(atob(enc.iv), (c) => c.charCodeAt(0));
+      const data = Uint8Array.from(atob(enc.data), (c) => c.charCodeAt(0));
+      const obj = JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, key, data)));
+      for (const [id, v] of Object.entries(obj.map || {})) mergeStatus(id, v, false);
+    } catch { /* dosya yok ya da kod farklı */ }
+  }
+  function mergeStatus(id, v, paint = true) {
+    const cur = S.statuses.get(id);
+    if (cur && String(cur.t) >= String(v.t)) return false;
+    S.statuses.set(id, { s: v.s || '', n: v.n || '', t: v.t || '' });
+    if (paint) repaintItem(id);
+    return true;
+  }
+  let es;
+  async function connectLive() {
+    if (es) { es.close(); es = null; }
+    if (!S.masa || !('EventSource' in window)) { S.live = 'off'; return; }
+    const topic = await topicFor(S.masa);
+    S.live = 'connecting';
+    es = new EventSource(`https://ntfy.sh/${topic}/sse?since=12h`);
+    es.onopen = () => { S.live = 'on'; };
+    es.onerror = () => { S.live = 'connecting'; };
+    es.onmessage = (ev) => {
+      try {
+        const m = JSON.parse(ev.data);
+        if (m.event !== 'message') return;
+        const p = JSON.parse(m.message);
+        if (p?.i && mergeStatus(p.i, p) && p.n && p.n !== S.me && p.s && Date.now() - new Date(p.t) < 60e3) {
+          const it = S.byId.get(p.i);
+          if (it) toast(`${p.n}: ${ST[p.s]?.label || p.s} · ${it.title.slice(0, 60)}`);
+        }
+      } catch { /* bozuk mesaj */ }
+    };
+  }
+  async function setStatus(id, s) {
+    if (!S.masa || !S.me) return teamDialog(() => setStatus(id, s));
+    const cur = S.statuses.get(id);
+    const next = cur && cur.s === s ? '' : s; // aynı duruma tekrar basmak kaldırır
+    const rec = { i: id, s: next, n: S.me, t: new Date().toISOString() };
+    const prev = cur ? { ...cur } : null;
+    S.statuses.set(id, { s: next, n: S.me, t: rec.t });
+    repaintItem(id); markRead(id);
+    try {
+      const r = await fetch(`https://ntfy.sh/${await topicFor(S.masa)}`, { method: 'POST', body: JSON.stringify(rec) });
+      if (!r.ok) throw new Error(r.status === 429 ? 'Günlük durum sınırına ulaşıldı (ntfy.sh)' : 'HTTP ' + r.status);
+    } catch (e) {
+      if (prev) S.statuses.set(id, prev); else S.statuses.delete(id);
+      repaintItem(id); toast('Durum gönderilemedi: ' + e.message);
+    }
+  }
+  function repaintItem(id) {
+    const it = S.byId.get(id) || S.arch.find((x) => x.id === id);
+    if (!it) return;
+    $$(`[data-id="${CSS.escape(id)}"]`).forEach((li) => { const open = li.classList.contains('open'); li.outerHTML = itemHTML(it); if (open) $(`[data-id="${CSS.escape(id)}"]`)?.classList.add('open'); });
+  }
+  function statusBadge(id) {
+    const st = S.statuses.get(id);
+    if (!st?.s || !ST[st.s]) return '';
+    const who = st.s === 'alindi' || st.n ? ` <small>${esc(st.n)}${st.t ? ' · ' + fmtTime(st.t) : ''}</small>` : '';
+    return `<span class="stb" style="--sc:var(--st-${st.s})">${esc(ST[st.s].label)}${who}</span>`;
+  }
+  function matchStatus(it) {
+    if (!S.stFilter) return true;
+    if (S.stFilter === 'unread') return !S.read.has(it.id);
+    const st = S.statuses.get(it.id)?.s || '';
+    if (S.stFilter === 'none') return !st;
+    if (S.stFilter === 'mine') return !!st && S.statuses.get(it.id).n === S.me;
+    return st === S.stFilter;
+  }
+  function genCode() {
+    const a = 'abcdefghjkmnpqrstuvwxyz23456789';
+    return Array.from(crypto.getRandomValues(new Uint8Array(24)), (b) => a[b % a.length]).join('').replace(/(.{6})(?!$)/g, '$1-');
+  }
+  function teamDialog(after) {
+    const link = S.masa ? `${location.origin}${location.pathname}#masa=${S.masa}` : '';
+    openDialog(`<h3>Ekip durumu</h3>
+      <p>Kartlardaki “Alındı”, “Teyit bekleniyor”, “Yayında” ve “Pas” durumları ekipteki herkese anında görünür. Bunun için masadaki herkes aynı <b>masa kodunu</b> kullanır.</p>
+      <label class="field">Adınız <small>Durumlarda bu ad görünür</small><input type="text" id="tmName" value="${esc(S.me)}" placeholder="Örn. Ayşe" autocomplete="name"></label>
+      <label class="field">Masa kodu <small>Ekip yöneticisi bir kez oluşturur, diğerleri davet bağlantısıyla gelir</small><div class="row"><input type="text" id="tmCode" value="${esc(S.masa)}" placeholder="kod-yapistirin" autocomplete="off" style="flex:1 1 220px"><button type="button" class="btn ghost" id="tmGen">Yeni kod oluştur</button></div></label>
+      <div id="tmInfo">${link ? `<div class="field">Davet bağlantısı <small>Editörlere gönderin; açtıklarında kod kendiliğinden girilir</small><div class="codebox">${esc(link)}</div><div class="row"><button type="button" class="btn ghost sm" id="tmCopy">Bağlantıyı kopyala</button></div></div>` : ''}</div>
+      <div class="note">Kalıcı kayıt için kodu bir kez GitHub’a girin: depo → Settings → Secrets and variables → Actions → <b>New repository secret</b>, ad: <code>RA_MASA_KODU</code>, değer: masa kodu. Girmezseniz durumlar 12 saat görünür kalır.</div>
+      <div class="row end"><button class="btn ghost" value="close">Vazgeç</button><button type="button" class="btn red" id="tmSave">Kaydet</button></div>`);
+    $('#tmGen').onclick = () => { $('#tmCode').value = genCode(); };
+    $('#tmCopy')?.addEventListener('click', () => copy(link));
+    $('#tmSave').onclick = async () => {
+      const name = $('#tmName').value.trim(), code = $('#tmCode').value.trim();
+      if (!name) return toast('Adınızı yazın');
+      if (code.length < 16) return toast('Masa kodu en az 16 karakter olmalı; “Yeni kod oluştur”a basabilirsiniz');
+      const changed = code !== S.masa;
+      S.me = name; S.masa = code; LS.set('editorName', name); LS.set('masaKodu', code);
+      if (changed) { S.statuses.clear(); await loadPersistedStatuses(); await connectLive(); renderMain(); }
+      dlg.close(); toast('Ekip durumu açık');
+      if (typeof after === 'function') after();
+    };
+  }
 
   // ------------------------------------------------------------ ekranlar
   function builtinViews() {
@@ -82,6 +196,7 @@
       if (it.ts < A || it.ts > B || !visibleBase(it)) return false;
       if (it.p < S.minPri) return false;
       if (S.unreadOnly && S.read.has(it.id)) return false;
+      if (!matchStatus(it)) return false;
       if (!matchView(view, it)) return false;
       if (inc.length && !inc.every((w) => textOf(it).includes(w))) return false;
       if (exc.length && exc.some((w) => textOf(it).includes(w))) return false;
@@ -114,21 +229,22 @@
   function itemHTML(it) {
     const c = CAT[it.c] || {}, s = SRC[it.s] || { name: it.s };
     const label = it.s === 'x-hesaplar' ? (it.title.split(':')[0] || s.name) : s.name;
-    const cls = ['it', 'p' + it.p, S.read.has(it.id) ? 'read' : '', S.done.has(it.id) ? 'done' : '', S.arrived.has(it.id) ? 'arrive' : ''].join(' ');
+    const st = S.statuses.get(it.id)?.s || '';
+    const cls = ['it', 'p' + it.p, S.read.has(it.id) ? 'read' : '', st ? 'st-' + st : '', S.arrived.has(it.id) ? 'arrive' : ''].join(' ');
     const tags = (it.tags || []).filter((t) => !['deprem', 'google', 'x', 'vikipedi', 'hava'].includes(t)).slice(0, 4).map((t) => `<span class="tag">${esc(t)}</span>`).join('');
     const isNew = S.fresh.has(it.id) && !S.read.has(it.id);
     return `<li class="${cls}" data-id="${esc(it.id)}" style="--cc:${esc(c.color || '#888')}">
       <div class="time">${fmtTime(it.ts)}</div>
       <div class="av" aria-hidden="true">${esc(it.s === 'x-hesaplar' ? '𝕏' : initials(s.name))}</div>
       <div>
-        <div class="meta"><span class="src">${esc(it.s === 'x-hesaplar' ? 'X · ' + label : label)}</span><i class="dot"></i><span class="cat">${esc(c.label || '')}</span>${it.p ? `<span class="flag p${it.p}">${it.p === 2 ? 'ACİL' : 'ÖNEMLİ'}</span>` : ''}${isNew ? '<span class="flag new">YENİ</span>' : ''}${tags}</div>
+        <div class="meta"><span class="src">${esc(it.s === 'x-hesaplar' ? 'X · ' + label : label)}</span><i class="dot"></i><span class="cat">${esc(c.label || '')}</span>${it.p ? `<span class="flag p${it.p}">${it.p === 2 ? 'ACİL' : 'ÖNEMLİ'}</span>` : ''}${isNew ? '<span class="flag new">YENİ</span>' : ''}${statusBadge(it.id)}${tags}</div>
         <a class="ttl" href="${esc(it.url)}" target="_blank" rel="noopener" data-act="open">${esc(it.s === 'x-hesaplar' ? it.title.slice(label.length + 1).trim() || it.title : it.title)}</a>
         ${it.sum ? `<div class="sum">${esc(it.sum)}</div>` : ''}
         <div class="acts">
+          <span class="sts">${STATUSES.map((x) => `<button type="button" class="sbtn s-${x.id} ${st === x.id ? 'on' : ''}" style="--sc:var(--st-${x.id})" data-act="st" data-st="${x.id}" title="${esc(x.label)}${st === x.id ? ' (kaldırmak için tekrar basın)' : ''}">${esc(x.id === 'alindi' && st !== 'alindi' ? 'Al' : x.label)}</button>`).join('')}</span>
           <button type="button" data-act="copy">Kopyala</button>
           <button type="button" data-act="assign">Ata</button>
           <button type="button" data-act="share">Paylaş</button>
-          <button type="button" data-act="done" class="${S.done.has(it.id) ? 'on' : ''}">${S.done.has(it.id) ? 'İşlendi ✓' : 'İşlendi'}</button>
         </div>
       </div>
     </li>`;
@@ -313,7 +429,6 @@
     $$('#rangeSeg button').forEach((b) => b.classList.toggle('on', b.dataset.r === S.range));
     $$('#priSeg button').forEach((b) => b.classList.toggle('on', +b.dataset.p === S.minPri));
     $('#customRange').hidden = S.range !== 'custom';
-    $('#unreadOnly').checked = S.unreadOnly;
     $('#showLow').checked = S.showLow;
     $('#btnCols').classList.toggle('on', S.colmode && S.page === 'feed');
     $('#feedView').hidden = !(S.page === 'feed' && !S.colmode);
@@ -359,6 +474,7 @@
         try { const c = await getJSON('config.json'); S.cfg = c; indexCfg(); S.pendingSources = S.pendingSources.filter((p) => !S.cfg.sources.some((s) => s.id === p.id) && !(S.cfg.accounts || []).some((g) => g.accounts.some((a) => a.x && p.x && a.x.toLowerCase() === p.x.toLowerCase()))); LS.set('pendingSources', S.pendingSources); } catch { /* eski config ile devam */ }
       }
       const latest = await getJSON('latest.json');
+      if (!initial) await loadPersistedStatuses();
       const added = ingest(latest, initial);
       if (S.range === 'custom') await loadArchive();
       if (added.length) onNew(added);
@@ -461,7 +577,7 @@
     if (act === 'editview') return editView(b.dataset.view);
     if (!it) return;
     if (act === 'copy') { copy(shareText(it)); markRead(it.id); }
-    if (act === 'done') { S.done.has(it.id) ? S.done.delete(it.id) : S.done.add(it.id); LS.set('done', [...S.done].slice(-3000)); markRead(it.id); li.outerHTML = itemHTML(it); }
+    if (act === 'st') setStatus(it.id, b.dataset.st);
     if (act === 'share') { if (navigator.share) navigator.share({ title: it.title, text: shareText(it), url: it.url }).catch(() => {}); else assign(it); }
     if (act === 'assign') assign(it);
   }
@@ -697,12 +813,13 @@
   function settingsDialog() {
     openDialog(`<h3>Ayarlar</h3>
       <div class="row" style="align-items:end"><label class="field" style="flex:1 1 160px">Tema<select id="sTheme"><option value="">Sistem</option><option value="light" ${S.theme === 'light' ? 'selected' : ''}>Açık</option><option value="dark" ${S.theme === 'dark' ? 'selected' : ''}>Koyu</option></select></label>
-      <button type="button" class="btn ghost" id="sNotif">Bildirimler</button><button type="button" class="btn ghost" id="sCols">Sütun ekranları</button><button type="button" class="btn ghost" id="sImport">Ekran kodu ekle</button></div>
+      <button type="button" class="btn ghost" id="sTeamSt">Ekip durumu${S.masa ? ' ✓' : ''}</button><button type="button" class="btn ghost" id="sNotif">Bildirimler</button><button type="button" class="btn ghost" id="sCols">Sütun ekranları</button><button type="button" class="btn ghost" id="sImport">Ekran kodu ekle</button></div>
       <div class="field">GitHub bağlantısı <small>“Şimdi tara” ve “Kaynak ekle” için. Anahtar yalnızca bu tarayıcıda saklanır. İzinler: Actions ve Contents için Read and write.</small>
         <div class="row"><input type="text" id="sRepo" value="${esc(LS.get('ghRepo', '') || S.cfg.repo || '')}" placeholder="kullanici/resmi-akis" autocomplete="off" style="flex:1 1 200px"><input type="text" id="sToken" value="${LS.get('ghToken', '') ? '••••••••' : ''}" placeholder="github_pat_…" autocomplete="off" style="flex:1 1 200px"></div></div>
       <div class="field">Ekip listesi <small>“Ata” düğmesi için; satır başına: Ad; telegram_kullanıcı; 905xx telefon</small><textarea id="sTeam" placeholder="Gündem masası; gundem_masasi; 905551112233">${esc(S.team.map((t) => [t.name, t.telegram || '', t.whatsapp || ''].join('; ')).join('\n'))}</textarea></div>
       <div class="row end"><button type="button" class="btn ghost" id="sClear">Okundu işaretlerini sıfırla</button><button type="button" class="btn red" id="sSave">Kaydet</button></div>`);
     $('#sNotif').onclick = notifyDialog;
+    $('#sTeamSt').onclick = () => teamDialog();
     $('#sCols').onclick = colsDialog;
     $('#sImport').onclick = () => { openDialog(`<h3>Ekran kodu ekle</h3><label class="field">Paylaşım kodu<textarea id="vCode"></textarea></label><div class="row end"><button class="btn ghost" value="close">Vazgeç</button><button type="button" class="btn red" id="vImp">Ekle</button></div>`); $('#vImp').onclick = () => { if (importView($('#vCode').value)) dlg.close(); }; };
     $('#sClear').onclick = () => { S.read.clear(); S.done.clear(); LS.set('read', []); LS.set('done', []); renderAll(); toast('Sıfırlandı'); };
@@ -792,7 +909,11 @@
     await loadArchive(); renderMain();
   });
   $('#priSeg').addEventListener('click', (e) => { const p = e.target.closest('button')?.dataset.p; if (p == null) return; S.minPri = +p; LS.set('minPri', S.minPri); syncControls(); renderMain(); });
-  $('#unreadOnly').addEventListener('change', (e) => { S.unreadOnly = e.target.checked; renderMain(); });
+  $('#stFilter').addEventListener('change', (e) => {
+    S.stFilter = e.target.value;
+    if (S.stFilter && S.stFilter !== 'unread' && (!S.masa || !S.me)) { e.target.value = ''; S.stFilter = ''; return teamDialog(); }
+    renderMain();
+  });
   $('#showLow').addEventListener('change', (e) => { S.showLow = e.target.checked; LS.set('showLow', S.showLow); renderAll(); });
   let qT;
   $('#q').addEventListener('input', (e) => { clearTimeout(qT); qT = setTimeout(() => { S.q = e.target.value.trim(); S.limit = 150; if (S.page !== 'feed') go('feed'); else renderMain(); }, 160); });
@@ -847,14 +968,22 @@
     try { S.cfg = await getJSON('config.json'); } catch { /* boş */ }
     indexCfg();
     $('#siteTitle').textContent = S.cfg.siteTitle || 'Resmî Akış';
-    const h = location.hash.slice(1);
+    let h = location.hash.slice(1);
+    if (h.startsWith('masa=')) {
+      const code = decodeURIComponent(h.slice(5));
+      if (code.length >= 16) { S.masa = code; LS.set('masaKodu', code); }
+      history.replaceState(null, '', location.pathname); h = '';
+      if (!S.me) setTimeout(() => teamDialog(), 600); else setTimeout(() => toast('Masa koduna katıldınız'), 600);
+    }
     if (h.startsWith('ekran=')) importView(h);
     else if (h === 'kaynaklar') S.page = 'sources';
     else if (h && allViews().some((v) => v.id === h)) S.view = h;
     if (!allViews().some((v) => v.id === S.view)) S.view = 'all';
     if (S.range === 'custom') S.range = '72';
     syncControls();
+    await loadPersistedStatuses();
     await refresh(true);
+    connectLive();
     setInterval(() => refresh(), POLL_MS);
     setInterval(renderStatus, 20000);
     if ('serviceWorker' in navigator && location.protocol === 'https:' && window.top === window) navigator.serviceWorker.register('sw.js').catch(() => {});

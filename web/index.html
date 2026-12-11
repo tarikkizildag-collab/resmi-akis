@@ -90,7 +90,9 @@
         <div class="seg" role="group" aria-label="Öncelik" id="priSeg">
           <button data-p="0">Hepsi</button><button data-p="1">Önemli</button><button data-p="2" class="red">Acil</button>
         </div>
-        <label class="tog"><input type="checkbox" id="unreadOnly"><span>Okunmamış</span></label>
+        <label class="stsel" for="stFilter"><span class="sr">Durum</span><select id="stFilter">
+          <option value="">Tüm durumlar</option><option value="unread">Okunmamış</option><option value="none">Sahipsiz</option><option value="mine">Benim aldıklarım</option><option value="alindi">Alındı</option><option value="teyit">Teyit bekleniyor</option><option value="yayinda">Yayında</option><option value="pas">Pas</option>
+        </select></label>
         <label class="tog"><input type="checkbox" id="showLow"><span>Rutin KAP</span></label>
       </div>
       <div class="custom-range" id="customRange" hidden>

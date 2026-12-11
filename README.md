@@ -62,6 +62,16 @@ Varsayılan olarak yalnızca **acil** öğeler ntfy'a gider (`settings.json → 
 - **İşlendi:** haberleştirilen öğeyi işaretleyin (sizin tarayıcınızda saklanır).
 - **Kaynak durumu:** sağ alttaki kareler her kaynağın sağlığını gösterir. "Tüm kaynaklar" listesinde hata veren kaynaklar ve nedenleri görünür, istemediğiniz kaynağı kendi ekranınızda gizleyebilirsiniz.
 
+### Ekip durumları (Alındı / Teyit bekleniyor / Yayında / Pas)
+Her kartın üzerine gelince (telefonda karta dokununca) dört durum düğmesi çıkar: **Al**, **Teyit bekleniyor**, **Yayında**, **Pas**. Seçilen durum, kimin işaretlediği ve saatiyle birlikte ekipteki herkesin ekranına birkaç saniyede düşer. Aynı düğmeye tekrar basmak durumu kaldırır. Süzgeçteki "Tüm durumlar" listesinden **Sahipsiz**, **Benim aldıklarım**, **Teyit bekleyen**, **Yayında** ya da **Pas** kayıtları ayrıca görülebilir.
+
+Kurulum (bir kez):
+1. Ayarlar → **Ekip durumu** → adınızı yazın → **Yeni kod oluştur** → **Kaydet**.
+2. Aynı pencerede çıkan **davet bağlantısını** editörlere gönderin. Bağlantıyı açan editörden yalnızca adı istenir.
+3. Kalıcı kayıt için masa kodunu GitHub'a secret olarak girin: `Settings → Secrets and variables → Actions → New repository secret`, ad `RA_MASA_KODU`. Girmezseniz durumlar 12 saat görünür kalır; girerseniz toplayıcı her turda durumları şifreleyip 7 gün saklar.
+
+Durumlar ücretsiz ntfy.sh kanalı üzerinden taşınır; kanal adı masa kodundan türetilir, kodu bilmeyen göremez. ntfy.sh'nin ücretsiz kullanımında **IP başına günde 250 mesaj** sınırı vardır; ofisteki herkes aynı internet çıkışını kullanıyorsa bu, masa için günde toplam yaklaşık 250 durum değişikliği demektir.
+
 ## 4. Kaynaklar ve yöntemleri
 
 | Alan | Kaynaklar | Nasıl çekiliyor |
