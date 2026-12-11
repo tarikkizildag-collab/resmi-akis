@@ -768,7 +768,8 @@
         : e.status === 403 || e.status === 404 ? 'Anahtarın bu depoya yazma izni yok. GitHub’da anahtarı düzenleyip <b>Repository permissions → Contents: Read and write</b> izni ekleyin.'
         : e.status === 409 ? 'Dosya aynı anda değişti; bir kez daha deneyin.'
         : e.status ? `GitHub yanıtı ${e.status}${e.gh ? ': ' + esc(e.gh) : ''}` : 'GitHub’a bağlanılamadı.';
-      return { ok: false, html: `<div class="note warn">${why}</div>` };
+      const step = e.message === 'read' ? 'okuma' : 'yazma';
+      return { ok: false, html: `<div class="note warn">${why}</div><p class="hint">Ayrıntı: ${step} adımında GitHub HTTP ${esc(e.status || '—')}${e.gh ? ' · ' + esc(e.gh) : ''} yanıtı verdi.</p>` };
     }
   }
   async function removeUserSource(id) {
