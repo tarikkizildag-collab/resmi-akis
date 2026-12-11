@@ -1,4 +1,14 @@
 {
   "_aciklama": "Panelden 'Kaynak ekle' ile eklenen kaynaklar. Panel bu dosyayı GitHub üzerinden kendisi günceller; elle de düzenleyebilirsiniz. type: linkwatch (web sitesi) | rss | youtube | telegram | xaccount (X hesabı).",
-  "sources": []
+  "sources": [
+    {
+      "id": "u-mustafaciftcitr-qw59",
+      "name": "@mustafaciftcitr",
+      "type": "xaccount",
+      "cat": "devlet",
+      "pri": 1,
+      "x": "mustafaciftcitr",
+      "added": "2026-12-11T12:29:40.029Z"
+    }
+  ]
 }
