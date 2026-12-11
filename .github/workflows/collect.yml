@@ -1,0 +1,74 @@
+name: Resmî Akış toplayıcı
+
+on:
+  schedule:
+    - cron: "*/10 * * * *"   # 10 dakikada bir (GitHub yoğunlukta birkaç dakika geciktirebilir)
+  workflow_dispatch: {}       # Actions sekmesinden elle çalıştırma
+  push:
+    branches: [main]
+    paths: ["web/**", "config/**", "collector/**", ".github/workflows/**"]
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: resmi-akis
+  cancel-in-progress: false
+
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 9
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Veri dalını al (yoksa boş başla)
+        run: |
+          git clone --depth 1 --branch data "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" data || mkdir -p data
+          rm -rf data/.git
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci --no-audit --no-fund
+
+      - name: Kaynakları tara
+        env:
+          DATA_DIR: data
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          TELEGRAM_CHAT_SPOR: ${{ secrets.TELEGRAM_CHAT_SPOR }}
+          TELEGRAM_CHAT_EKONOMI: ${{ secrets.TELEGRAM_CHAT_EKONOMI }}
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+        run: node collector/collect.mjs
+
+      - name: Veri dalını kaydet (tek commit, geçmiş şişmez)
+        run: |
+          cd data
+          git init -q -b data
+          git config user.name "resmi-akis-bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add -A
+          git commit -q -m "veri $(date -u +%FT%TZ)"
+          git push -q -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" data:data
+
+      - name: Siteyi hazırla
+        run: |
+          mkdir -p _site
+          cp -r web/* _site/
+          cp -r data/public _site/data
+          touch _site/.nojekyll
+
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - id: deploy
+        uses: actions/deploy-pages@v4

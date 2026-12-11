@@ -1,0 +1,12 @@
+{
+  "name": "Resmî Akış",
+  "short_name": "Resmî Akış",
+  "description": "Resmi açıklamalar, bildirimler ve ani yükselişler için haber masası paneli",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#d0021b",
+  "lang": "tr",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
+}

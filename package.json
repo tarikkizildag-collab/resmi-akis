@@ -1,0 +1,19 @@
+{
+  "name": "resmi-akis",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Resmî Akış — resmi açıklamalar, bildirimler ve ani yükselişler için ücretsiz haber masası paneli",
+  "type": "module",
+  "scripts": {
+    "collect": "node collector/collect.mjs",
+    "dry": "node collector/collect.mjs --dry",
+    "serve": "node collector/serve.mjs"
+  },
+  "dependencies": {
+    "cheerio": "^1.2.0",
+    "undici": "^8.14.1"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

@@ -1,0 +1,48 @@
+{
+  "siteTitle": "Resmî Akış",
+  "timezone": "Europe/Istanbul",
+  "keepHoursInLatest": 72,
+  "maxItemsInLatest": 4000,
+  "archiveDays": 60,
+  "linkwatch": { "minTextLength": 20, "burstLimit": 25, "maxSeenPerSource": 800 },
+
+  "priority": {
+    "_aciklama": "Başlıkta bu ifadeler geçerse öncelik yükseltilir (Türkçe karakter duyarsız, kelime başı eşleşir).",
+    "urgent": ["deprem", "patlama", "saldırı", "şehit", "istifa", "görevden alındı", "görevden alınd", "gözaltı", "tutuklan", "olağanüstü hal", "sokağa çıkma", "seferberlik", "faiz kararı", "ppk", "kabine", "erken seçim", "vefat", "hayatını kaybetti", "yangın", "sel", "tahliye"],
+    "important": ["basın açıklaması", "atama", "zam", "asgari ücret", "emekli", "memur", "enflasyon", "yasak", "tatil", "kar tatili", "eğitime ara", "soruşturma", "uyarı", "transfer", "sözleşme", "sınav sonuç", "tercih", "kpss", "yks", "lgs", "genelge", "yönetmelik", "kanun teklifi"]
+  },
+
+  "kap": {
+    "excludeSubject": "Piyasa Yapıcı|Varant|Sertifika|Yatırım Kuruluşu Varant|Pay Dışında Sermaye Piyasası Aracı|Kupon|İtfa|Borçlanma Aracı|Katılma Pay|Fon Sürekli|Fon Bilgi|Portföy Dağılım|Yatırım Fonu|Fiyat Raporu|Kira Sertifika",
+    "lowSubject": "Devre Kesici|Pay Bazında|Payların Geri Alın|Geri Alım|Sorumluluk Beyanı",
+    "importantSubject": "Birleşme|Devralma|Bölünme|İflas|Konkordato|İşlem Yasağı|Tedbir|SPK|Soruşturma|Ceza|Sermaye Artırımı|Bedelsiz|Kar Payı|Kâr Payı|Yeni İş İlişkisi|Pay Satın Alma|Pay Satış|Genel Müdür|Yönetim Kurulu Başkan|İhale|Sözleşme",
+    "sportsTickers": ["GSRAY", "FENER", "BJKAS", "TSPOR"],
+    "watchTickers": ["THYAO", "ASELS", "TUPRS", "KCHOL", "SAHOL", "BIMAS", "EREGL", "AKBNK", "GARAN", "ISCTR", "YKBNK", "SISE", "FROTO", "TCELL", "TTKOM", "PGSUS", "TOASO", "KOZAL", "ENKAI", "HALKB", "VAKBN"]
+  },
+
+  "xtrends": {
+    "stoplist": ["hayırlı cumalar", "günaydın", "iyi geceler", "hayırlı sabahlar", "cuma", "pazartesi", "salı", "çarşamba", "perşembe", "cumartesi", "pazar", "iyi akşamlar", "kandiliniz mübarek olsun", "gs", "fb", "bjk"]
+  },
+
+  "notify": {
+    "_aciklama": "Telegram ve ntfy bildirimleri. Gizli bilgiler (bot token, chat id, ntfy konusu) GitHub > Settings > Secrets bölümüne girilir, buraya yazılmaz.",
+    "minPri": 1,
+    "keywords": [],
+    "maxPerRun": 15,
+    "telegram": {
+      "enabled": true,
+      "routes": [
+        { "_aciklama": "Ana masa: tüm kategorilerde önemli ve acil olanlar", "chatSecret": "TELEGRAM_CHAT_ID", "categories": ["*"], "minPri": 1 },
+        { "_aciklama": "Spor masası (isteğe bağlı)", "chatSecret": "TELEGRAM_CHAT_SPOR", "categories": ["spor"], "minPri": 0 },
+        { "_aciklama": "Ekonomi masası (isteğe bağlı)", "chatSecret": "TELEGRAM_CHAT_EKONOMI", "categories": ["ekonomi", "borsa"], "minPri": 1 }
+      ]
+    },
+    "ntfy": { "enabled": true, "topicSecret": "NTFY_TOPIC", "server": "https://ntfy.sh", "minPri": 2 }
+  },
+
+  "team": [
+    { "name": "Gündem Masası", "telegram": "", "whatsapp": "" },
+    { "name": "Ekonomi Masası", "telegram": "", "whatsapp": "" },
+    { "name": "Spor Masası", "telegram": "", "whatsapp": "" }
+  ]
+}

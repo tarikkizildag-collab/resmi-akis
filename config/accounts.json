@@ -1,0 +1,220 @@
+{
+  "_aciklama": "Takip edilen sosyal medya hesapları. x: X kullanıcı adı (@ olmadan). null olanların resmi hesabı doğrulanamadı; panelde adla arama bağlantısı gösterilir, doğrulayınca buraya yazın. Kaynak: Wikidata P2002 ve haber metinlerindeki hesap etiketleri (Aralık 2026). Kabine: 9 Ağustos 2026 itibarıyla. fast: true olan hesaplar her taramada sırayla (yaklaşık 20-30 dakikada bir), diğerleri daha seyrek okunur.",
+  "groups": [
+    {
+      "id": "superlig",
+      "name": "Süper Lig kulüpleri",
+      "cat": "spor",
+      "pri": 0,
+      "accounts": [
+        {
+          "name": "Galatasaray",
+          "x": "GalatasaraySK",
+          "site": "https://www.galatasaray.org/",
+          "fast": true
+        },
+        {
+          "name": "Fenerbahçe",
+          "x": "Fenerbahce",
+          "site": "https://www.fenerbahce.org/",
+          "fast": true
+        },
+        {
+          "name": "Beşiktaş",
+          "x": "Besiktas",
+          "site": "https://bjk.com.tr/",
+          "fast": true
+        },
+        {
+          "name": "Trabzonspor",
+          "x": "Trabzonspor",
+          "site": "https://www.trabzonspor.org.tr/",
+          "fast": true
+        },
+        {
+          "name": "Başakşehir",
+          "x": "ibfk2014",
+          "site": "https://www.ibfk.com.tr/"
+        },
+        {
+          "name": "Göztepe",
+          "x": "Goztepe",
+          "site": "https://www.goztepe.org.tr/"
+        },
+        {
+          "name": "Samsunspor",
+          "x": "Samsunspor",
+          "site": "https://samsunspor.com.tr/"
+        },
+        {
+          "name": "Kasımpaşa",
+          "x": "kasimpasa",
+          "site": "http://www.kasimpasaspor.org.tr/"
+        },
+        {
+          "name": "Konyaspor",
+          "x": "konyaspor",
+          "site": "https://www.konyaspor.org.tr/"
+        },
+        {
+          "name": "Alanyaspor",
+          "x": "Alanyaspor",
+          "site": "https://www.alanyaspor.org.tr/"
+        },
+        {
+          "name": "Çaykur Rizespor",
+          "x": "CRizesporAS",
+          "site": "https://www.caykurrizespor.org.tr/"
+        },
+        {
+          "name": "Gaziantep FK",
+          "x": "GaziantepFK",
+          "site": "https://www.gaziantepfk.org/"
+        },
+        {
+          "name": "Gençlerbirliği",
+          "x": "kirmizikara",
+          "site": "http://www.genclerbirligi.org.tr/"
+        },
+        {
+          "name": "Kocaelispor",
+          "x": "Kocaelispor",
+          "site": "https://kocaelispor.com.tr/"
+        },
+        {
+          "name": "Eyüpspor",
+          "x": null,
+          "site": "https://eyupspor.org.tr/"
+        },
+        {
+          "name": "Amedspor",
+          "x": "amedskofficial",
+          "site": "https://www.amedspor.com.tr/"
+        },
+        {
+          "name": "Erzurumspor FK",
+          "x": "erzurumspor",
+          "site": "https://erzurumsporfk.org/"
+        },
+        {
+          "name": "Çorum FK",
+          "x": null,
+          "site": "https://www.corumfk.com.tr/"
+        }
+      ]
+    },
+    {
+      "id": "kabine",
+      "name": "Cumhurbaşkanı ve kabine",
+      "cat": "devlet",
+      "pri": 1,
+      "accounts": [
+        {
+          "name": "Recep Tayyip Erdoğan",
+          "role": "Cumhurbaşkanı",
+          "x": "RTErdogan",
+          "pri": 2,
+          "fast": true
+        },
+        {
+          "name": "Cevdet Yılmaz",
+          "role": "Cumhurbaşkanı Yardımcısı",
+          "x": "_cevdetyilmaz"
+        },
+        {
+          "name": "Akın Gürlek",
+          "role": "Adalet",
+          "x": "abakingurlek"
+        },
+        {
+          "name": "Mahinur Özdemir Göktaş",
+          "role": "Aile ve Sosyal Hizmetler",
+          "x": null
+        },
+        {
+          "name": "Vedat Işıkhan",
+          "role": "Çalışma ve Sosyal Güvenlik",
+          "x": null
+        },
+        {
+          "name": "Murat Kurum",
+          "role": "Çevre, Şehircilik ve İklim Değişikliği",
+          "x": "murat_kurum"
+        },
+        {
+          "name": "Hakan Fidan",
+          "role": "Dışişleri",
+          "x": "HakanFidan",
+          "cat": "dis",
+          "fast": true
+        },
+        {
+          "name": "Alparslan Bayraktar",
+          "role": "Enerji ve Tabii Kaynaklar",
+          "x": null
+        },
+        {
+          "name": "Osman Aşkın Bak",
+          "role": "Gençlik ve Spor",
+          "x": "OA_Bak"
+        },
+        {
+          "name": "Mehmet Şimşek",
+          "role": "Hazine ve Maliye",
+          "x": "memetsimsek",
+          "cat": "ekonomi",
+          "fast": true
+        },
+        {
+          "name": "Mustafa Çiftçi",
+          "role": "İçişleri",
+          "x": null
+        },
+        {
+          "name": "Mehmet Nuri Ersoy",
+          "role": "Kültür ve Turizm",
+          "x": "MehmetErsoyTR"
+        },
+        {
+          "name": "Yusuf Tekin",
+          "role": "Millî Eğitim",
+          "x": "Yusuf__Tekin",
+          "cat": "egitim"
+        },
+        {
+          "name": "Yaşar Güler",
+          "role": "Millî Savunma (bakanlık hesabı)",
+          "x": "tcsavunma",
+          "cat": "yargi"
+        },
+        {
+          "name": "Kemal Memişoğlu",
+          "role": "Sağlık",
+          "x": "drmemisoglu",
+          "cat": "saglik"
+        },
+        {
+          "name": "Mehmet Fatih Kacır",
+          "role": "Sanayi ve Teknoloji",
+          "x": "mfatihkacir"
+        },
+        {
+          "name": "İbrahim Yumaklı",
+          "role": "Tarım ve Orman",
+          "x": null
+        },
+        {
+          "name": "Ömer Bolat",
+          "role": "Ticaret",
+          "x": "omerbolatTR",
+          "cat": "ekonomi"
+        },
+        {
+          "name": "Abdulkadir Uraloğlu",
+          "role": "Ulaştırma ve Altyapı",
+          "x": "a_uraloglu"
+        }
+      ]
+    }
+  ]
+}
