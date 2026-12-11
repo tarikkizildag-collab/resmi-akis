@@ -283,9 +283,43 @@ export async function gtrends(src) {
 }
 
 // ---------------------------------------------------------------- X gündemi (trends24 üzerinden, X'e bağlanmadan)
-export async function xtrends(src, ctx) {
-  const { text } = await fetchText(src.url);
+// getdaytrends.com yedeği: trends24 GitHub sunucularını engellediğinde kullanılır.
+async function xtrendsGetDayTrends(src, ctx) {
+  const { text } = await fetchText(src.fallbackUrl || 'https://getdaytrends.com/turkey/');
   const $ = cheerio.load(text);
+  const stop = new Set((ctx.settings.xtrends?.stoplist || []).map(norm));
+  const list = [];
+  $('table.ranking.trends tr').each((_, tr) => {
+    const rank = parseInt($(tr).find('th.pos').text(), 10);
+    const name = clean($(tr).find('td.main a').first().text());
+    if (!rank || !name) return;
+    const cm = clean($(tr).find('td.main .desc').text()).match(/([\d.,]+)\s*([KM])?\s*tweet/i);
+    const count = cm ? Math.round(parseFloat(cm[1].replace(',', '.')) * (cm[2] === 'M' ? 1e6 : cm[2] === 'K' ? 1e3 : 1)) : 0;
+    // Son 8 saatin sıralama grafiği: ilk nokta x>=100 ise konu son ~2 saatte listeye girmiş demektir.
+    const xs = $(tr).find('td.graph polyline:not(.grid-h)').map((_, p) => ($(p).attr('points') || '').trim().split(/\s+/).filter(Boolean).map((pt) => parseFloat(pt))).get();
+    const isNew = xs.length > 0 && Math.min(...xs) >= 100;
+    list.push({ rank, name, count, delta: null, isNew, url: `https://x.com/search?q=${encodeURIComponent(name)}&src=trend_click&f=live` });
+  });
+  if (!list.length) throw new Error('Gündem listesi okunamadı (getdaytrends)');
+  list.sort((a, b) => a.rank - b.rank);
+  const now = new Date();
+  const items = list
+    .filter((x) => x.rank <= (src.enterTop ?? 10) && x.isNew && !stop.has(norm(x.name)))
+    .map((x) => ({
+      key: `${norm(x.name)}|${istanbulDay()}`,
+      title: `X gündemine hızlı giriş: ${x.name} (${x.rank}. sıra)`,
+      url: x.url, t: now,
+      summary: x.count ? `Yaklaşık ${x.count.toLocaleString('tr-TR')} gönderi` : 'Son saatlerde gündemde yoktu',
+      pri: x.rank <= 3 || x.count >= 50000 ? 1 : 0, tags: ['x'],
+    }));
+  return { items, trends: { at: now.toISOString(), list: list.slice(0, 40), via: 'getdaytrends' } };
+}
+
+export async function xtrends(src, ctx) {
+  let text;
+  try { ({ text } = await fetchText(src.url)); } catch (e) { return xtrendsGetDayTrends(src, ctx); }
+  const $ = cheerio.load(text);
+  if (!$('.list-container').length) return xtrendsGetDayTrends(src, ctx);
   const stop = new Set((ctx.settings.xtrends?.stoplist || []).map(norm));
   const snaps = $('.list-container').map((_, c) => ({
     ts: parseFloat($(c).find('.title[data-timestamp]').attr('data-timestamp')) * 1000,
