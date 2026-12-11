@@ -1,11 +1,15 @@
 // HTTP yardımcıları: zaman aşımı, tarayıcı kimliği, karakter seti, eksik sertifika zinciri onarımı (AIA).
 import tls from 'node:tls';
 import { X509Certificate } from 'node:crypto';
-import { Agent, fetch as undiciFetch } from 'undici';
+import { Agent, EnvHttpProxyAgent, fetch as undiciFetch } from 'undici';
 
 export const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36';
 const TLS_CHAIN_ERRORS = new Set(['UNABLE_TO_VERIFY_LEAF_SIGNATURE', 'UNABLE_TO_GET_ISSUER_CERT_LOCALLY', 'UNABLE_TO_GET_ISSUER_CERT']);
 const agentCache = new Map(); // host -> undici Agent (eksik ara sertifika eklenmiş)
+// Kamu sitelerinin bir kısmı yurt dışından yavaş el sıkışıyor: bağlantı süresini 10 sn'den 30 sn'ye çıkar.
+const hasProxy = !!(process.env.HTTPS_PROXY || process.env.https_proxy);
+const baseDispatcher = hasProxy ? new EnvHttpProxyAgent({ connect: { timeout: 30000 } }) : new Agent({ connect: { timeout: 30000 } });
+const RETRY_CODES = new Set(['UND_ERR_CONNECT_TIMEOUT', 'ECONNRESET', 'UND_ERR_SOCKET', 'ETIMEDOUT', 'EAI_AGAIN', 'ENOTFOUND']);
 
 function decode(buf, contentType = '') {
   let cs = (contentType.match(/charset=([\w-]+)/i) || [])[1];
@@ -57,7 +61,7 @@ function parseInfoAccess(s = '') {
   return out;
 }
 
-export async function fetchRaw(url, { timeout = 20000, headers = {}, method = 'GET', body } = {}) {
+export async function fetchRaw(url, { timeout = 40000, headers = {}, method = 'GET', body } = {}) {
   const opts = {
     method, body,
     headers: { 'user-agent': UA, 'accept-language': 'tr-TR,tr;q=0.9,en;q=0.6', accept: '*/*', ...headers },
@@ -65,7 +69,7 @@ export async function fetchRaw(url, { timeout = 20000, headers = {}, method = 'G
     signal: AbortSignal.timeout(timeout),
   };
   try {
-    return await fetch(url, opts);
+    return await undiciFetch(url, { ...opts, dispatcher: baseDispatcher });
   } catch (e) {
     const code = e?.cause?.code || e?.code;
     if (!TLS_CHAIN_ERRORS.has(code)) throw e;
@@ -77,7 +81,7 @@ export async function fetchRaw(url, { timeout = 20000, headers = {}, method = 'G
 
 export async function fetchText(url, opts = {}) {
   let lastErr;
-  for (let attempt = 0; attempt < 2; attempt++) {
+  for (let attempt = 0; attempt < 3; attempt++) {
     try {
       const r = await fetchRaw(url, opts);
       const buf = Buffer.from(await r.arrayBuffer());
@@ -87,7 +91,9 @@ export async function fetchText(url, opts = {}) {
     } catch (e) {
       lastErr = e;
       if (e.status && e.status < 500 && e.status !== 429) break; // 4xx: tekrar deneme anlamsız
-      await new Promise((r) => setTimeout(r, 1500));
+      const code = e?.cause?.code || e?.code;
+      if (attempt >= 1 && !RETRY_CODES.has(code)) break; // üçüncü deneme yalnızca bağlantı hatalarında
+      await new Promise((r) => setTimeout(r, 2000 * (attempt + 1)));
     }
   }
   throw lastErr;
