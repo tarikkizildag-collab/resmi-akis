@@ -1,0 +1,1133 @@
+{
+ "siteTitle": "Resmî Akış",
+ "categories": [
+  {
+   "id": "devlet",
+   "label": "Devlet & Hükümet",
+   "color": "#c2410c"
+  },
+  {
+   "id": "siyaset",
+   "label": "Siyaset & Meclis",
+   "color": "#7c3aed"
+  },
+  {
+   "id": "ekonomi",
+   "label": "Ekonomi",
+   "color": "#0f766e"
+  },
+  {
+   "id": "borsa",
+   "label": "KAP & Borsa",
+   "color": "#0369a1"
+  },
+  {
+   "id": "spor",
+   "label": "Spor",
+   "color": "#15803d"
+  },
+  {
+   "id": "afet",
+   "label": "Afet & Hava",
+   "color": "#dc2626"
+  },
+  {
+   "id": "yerel",
+   "label": "Yerel & Valilik",
+   "color": "#a16207"
+  },
+  {
+   "id": "yargi",
+   "label": "Yargı & Güvenlik",
+   "color": "#475569"
+  },
+  {
+   "id": "dis",
+   "label": "Dış Politika",
+   "color": "#1d4ed8"
+  },
+  {
+   "id": "egitim",
+   "label": "Eğitim",
+   "color": "#9333ea"
+  },
+  {
+   "id": "saglik",
+   "label": "Sağlık",
+   "color": "#be185d"
+  },
+  {
+   "id": "trend",
+   "label": "Trend & Sıçrama",
+   "color": "#ea580c"
+  }
+ ],
+ "sources": [
+  {
+   "id": "tccb",
+   "name": "Cumhurbaşkanlığı",
+   "type": "linkwatch",
+   "url": "https://www.tccb.gov.tr/",
+   "cat": "devlet",
+   "pri": 2,
+   "enabled": true
+  },
+  {
+   "id": "iletisim",
+   "name": "İletişim Başkanlığı",
+   "type": "linkwatch",
+   "url": "https://www.iletisim.gov.tr/turkce",
+   "cat": "devlet",
+   "pri": 1,
+   "enabled": true
+  },
+  {
+   "id": "dmm",
+   "name": "Dezenformasyonla Mücadele Merkezi",
+   "type": "linkwatch",
+   "url": "https://www.dmm.gov.tr/",
+   "cat": "devlet",
+   "pri": 1,
+   "enabled": true
+  },
+  {
+   "id": "resmigazete",
+   "name": "Resmî Gazete",
+   "type": "resmigazete",
+   "url": "https://www.resmigazete.gov.tr/",
+   "cat": "devlet",
+   "pri": 0,
+   "enabled": true
+  },
+  {
+   "id": "icisleri",
+   "name": "İçişleri Bakanlığı",
+   "type": "linkwatch",
+   "url": "https://www.icisleri.gov.tr/",
+   "cat": "yargi",
+   "pri": 1,
+   "enabled": true
+  },
+  {
+   "id": "adalet",
+   "name": "Adalet Bakanlığı",
+   "type": "linkwatch",
+   "url": "https://www.adalet.gov.tr/",
+   "cat": "yargi",
+   "pri": 1,
+   "enabled": true
+  },
+  {
+   "id": "saglik",
+   "name": "Sağlık Bakanlığı",
+   "type": "linkwatch",
+   "url": "https://www.saglik.gov.tr/",
+   "cat": "saglik",
+   "pri": 1,
+   "enabled": true
+  },
+  {
+   "id": "meb",
+   "name": "Millî Eğitim Bakanlığı",
+   "type": "linkwatch",
+   "url": "https://www.meb.gov.tr/",
+   "cat": "egitim",
+   "pri": 1,
+   "enabled": true
+  },
+  {
+   "id": "ticaret",
+   "name": "Ticaret Bakanlığı",
+   "type": "linkwatch",
+   "url": "https://ticaret.gov.tr/",
+   "cat": "ekonomi",
+   "pri": 0,
+   "enabled": true
+  },
+  {
+   "id": "enerji",
+   "name": "Enerji ve Tabii Kaynaklar Bak.",
+   "type": "linkwatch",
+   "url": "https://enerji.gov.tr/",
+   "cat": "ekonomi",
+   "pri": 0,
+   "enabled": true
+  },
+  {
+   "id": "uab",
+   "name": "Ulaştırma ve Altyapı Bak.",
+   "type": "linkwatch",
+   "url": "https://www.uab.gov.tr/",
+   "cat": "devlet",
+   "pri": 0,
+   "enabled": true
+  },
+  {
+   "id": "aile",
+   "name": "Aile ve Sosyal Hizmetler Bak.",
+   "type": "linkwatch",
+   "url": "https://www.aile.gov.tr/",
+   "cat": "devlet",
+   "pri": 0,
+   "enabled": true
+  },
+  {
+   "id": "csgb",
+   "name": "Çalışma ve Sosyal Güvenlik Bak.",
+   "type": "linkwatch",
+   "url": "https://www.csgb.gov.tr/",
+   "cat": "ekonomi",
+   "pri": 1,
+   "enabled": true
+  },
+  {
+   "id": "sgk",
+   "name": "SGK",
+   "type": "linkwatch",
+   "url": "https://www.sgk.gov.tr/",
+   "cat": "ekonomi",
+   "pri": 1,
+   "enabled": true
+  },
+  {
+   "id": "gsb",
+   "name": "Gençlik ve Spor Bakanlığı",
+   "type": "linkwatch",
+   "url": "https://gsb.gov.tr/tr",
+   "cat": "spor",
+   "pri": 0,
+   "enabled": true
+  },
+  {
+   "id": "diyanet",
+   "name": "Diyanet İşleri Başkanlığı",
+   "type": "linkwatch",
+   "url": "https://www.diyanet.gov.tr/",
+   "cat": "devlet",
+   "pri": 0,
+   "enabled": true
+  },
+  {
+   "id": "msb",
+   "name": "Millî Savunma Bakanlığı",
+   "type": "linkwatch",
+   "url": "https://www.msb.gov.tr/",
+   "cat": "yargi",
+   "pri": 1,
+   "enabled": true,
+   "note": "Yurt dışı IP'lere kapalı olabilir; Türkiye'deki bir bilgisayardan toplayıcı çalıştırılırsa açılır."
+  },
+  {
+   "id": "mfa-aciklama",
+   "name": "Dışişleri — Açıklamalar",
+   "type": "rss",
+   "url": "https://www.mfa.gov.tr/tr.rss.mfa?3fc6582e-a37b-40d1-847a-6914dc12fb60",
+   "cat": "dis",
+   "pri": 2,
+   "enabled": true
+  },
+  {
+   "id": "mfa-duyuru",
+   "name": "Dışişleri — Duyurular",
+   "type": "rss",
+   "url": "https://www.mfa.gov.tr/tr.rss.mfa?8a5e254e-533a-4b3d-84db-9f95be1207ff",
+   "cat": "dis",
+   "pri": 1,
+   "enabled": true
+  },
+  {
+   "id": "mfa-gelisme",
+   "name": "Dışişleri — Güncel Gelişmeler",
+   "type": "rss",
+   "url": "https://www.mfa.gov.tr/tr.rss.mfa?978045a8-225a-487d-8fd8-8d371874e8ec",
+   "cat": "dis",
+   "pri": 0,
+   "enabled": true
+  },
+  {
+   "id": "tbmm",
+   "name": "TBMM",
+   "type": "linkwatch",
+   "url": "https://www.tbmm.gov.tr/",
+   "cat": "siyaset",
+   "pri": 1,
+   "enabled": true
+  },
+  {
+   "id": "chp",
+   "name": "CHP",
+   "type": "linkwatch",
+   "url": "https://chp.org.tr/",
+   "cat": "siyaset",
+   "pri": 0,
+   "enabled": true
+  },
+  {
+   "id": "mhp",
+   "name": "MHP",
+   "type": "linkwatch",
+   "url": "https://www.mhp.org.tr/",
+   "cat": "siyaset",
+   "pri": 0,
+   "enabled": true
+  },
+  {
+   "id": "akparti",
+   "name": "AK Parti",
+   "type": "linkwatch",
+   "url": "https://www.akparti.org.tr/haberler/",
+   "cat": "siyaset",
+   "pri": 0,
+   "enabled": false,
+   "note": "Cloudflare korumalı; GitHub sunucularından açılmıyor. Türkiye'den çalışan toplayıcıda açılabilir."
+  },
+  {
+   "id": "tcmb-basin",
+   "name": "TCMB — Basın Duyuruları",
+   "type": "rss",
+   "url": "https://www.tcmb.gov.tr/wps/wcm/connect/TR/TCMB+TR/Bottom+Menu/Diger/RSS/Basin+Duyurulari",
+   "cat": "ekonomi",
+   "pri": 2,
+   "enabled": true
+  },
+  {
+   "id": "tcmb-ppk",
+   "name": "TCMB — PPK Kararları",
+   "type": "rss",
+   "url": "https://www.tcmb.gov.tr/wps/wcm/connect/TR/TCMB+TR/Bottom+Menu/Diger/RSS/PPK+Kararlari",
+   "cat": "ekonomi",
+   "pri": 2,
+   "enabled": true
+  },
+  {
+   "id": "tcmb-baskan",
+   "name": "TCMB — Başkanın Konuşmaları",
+   "type": "rss",
+   "url": "https://www.tcmb.gov.tr/wps/wcm/connect/TR/TCMB+TR/Bottom+Menu/Diger/RSS/Baskanin+Konusmalari",
+   "cat": "ekonomi",
+   "pri": 1,
+   "enabled": true
+  },
+  {
+   "id": "tcmb-veri",
+   "name": "TCMB — Veri Yayımları",
+   "type": "rss",
+   "url": "https://www.tcmb.gov.tr/wps/wcm/connect/TR/TCMB+TR/Bottom+Menu/Diger/RSS/Veriler",
+   "cat": "ekonomi",
+   "pri": 0,
+   "enabled": true
+  },
+  {
+   "id": "tuik",
+   "name": "TÜİK Haber Bültenleri",
+   "type": "tuik",
+   "url": "https://www.tuik.gov.tr/",
+   "cat": "ekonomi",
+   "pri": 1,
+   "enabled": true
+  },
+  {
+   "id": "spk",
+   "name": "SPK",
+   "type": "linkwatch",
+   "url": "https://www.spk.gov.tr/",
+   "cat": "ekonomi",
+   "pri": 1,
+   "enabled": true
+  },
+  {
+   "id": "bddk",
+   "name": "BDDK",
+   "type": "linkwatch",
+   "url": "https://www.bddk.org.tr/",
+   "cat": "ekonomi",
+   "pri": 1,
+   "enabled": true
+  },
+  {
+   "id": "epdk",
+   "name": "EPDK",
+   "type": "linkwatch",
+   "url": "https://www.epdk.gov.tr/",
+   "cat": "ekonomi",
+   "pri": 1,
+   "enabled": true
+  },
+  {
+   "id": "rekabet",
+   "name": "Rekabet Kurumu",
+   "type": "linkwatch",
+   "url": "https://www.rekabet.gov.tr/",
+   "cat": "ekonomi",
+   "pri": 0,
+   "enabled": true
+  },
+  {
+   "id": "btk",
+   "name": "BTK",
+   "type": "linkwatch",
+   "url": "https://www.btk.gov.tr/",
+   "cat": "ekonomi",
+   "pri": 0,
+   "enabled": true
+  },
+  {
+   "id": "kap",
+   "name": "KAP",
+   "type": "kap",
+   "url": "https://www.kap.org.tr/",
+   "cat": "borsa",
+   "pri": 0,
+   "enabled": true
+  },
+  {
+   "id": "borsaistanbul",
+   "name": "Borsa İstanbul",
+   "type": "linkwatch",
+   "url": "https://www.borsaistanbul.com/",
+   "cat": "borsa",
+   "pri": 0,
+   "enabled": true
+  },
+  {
+   "id": "tff",
+   "name": "TFF",
+   "type": "linkwatch",
+   "url": "https://www.tff.org/",
+   "cat": "spor",
+   "pri": 1,
+   "enabled": true
+  },
+  {
+   "id": "galatasaray",
+   "name": "Galatasaray",
+   "type": "rss",
+   "url": "https://www.galatasaray.org/xml/gs.rss",
+   "cat": "spor",
+   "pri": 0,
+   "enabled": true
+  },
+  {
+   "id": "fenerbahce",
+   "name": "Fenerbahçe",
+   "type": "linkwatch",
+   "url": "https://www.fenerbahce.org/haberler",
+   "cat": "spor",
+   "pri": 0,
+   "enabled": false,
+   "note": "Cloudflare korumalı. FENER KAP bildirimleri ve X takip paneli kullanılır."
+  },
+  {
+   "id": "besiktas",
+   "name": "Beşiktaş",
+   "type": "linkwatch",
+   "url": "https://bjk.com.tr/tr/haberler/",
+   "cat": "spor",
+   "pri": 0,
+   "enabled": false,
+   "note": "Cloudflare korumalı. BJKAS KAP bildirimleri ve X takip paneli kullanılır."
+  },
+  {
+   "id": "trabzonspor",
+   "name": "Trabzonspor",
+   "type": "linkwatch",
+   "url": "https://www.trabzonspor.org.tr/tr/haberler",
+   "cat": "spor",
+   "pri": 0,
+   "enabled": false,
+   "note": "Cloudflare korumalı. TSPOR KAP bildirimleri ve X takip paneli kullanılır."
+  },
+  {
+   "id": "kulup-basaksehir",
+   "name": "Başakşehir",
+   "type": "linkwatch",
+   "url": "https://www.ibfk.com.tr/",
+   "cat": "spor",
+   "pri": 0,
+   "enabled": true
+  },
+  {
+   "id": "kulup-goztepe",
+   "name": "Göztepe",
+   "type": "linkwatch",
+   "url": "https://www.goztepe.org.tr/",
+   "cat": "spor",
+   "pri": 0,
+   "enabled": true
+  },
+  {
+   "id": "kulup-samsunspor",
+   "name": "Samsunspor",
+   "type": "linkwatch",
+   "url": "https://samsunspor.com.tr/",
+   "cat": "spor",
+   "pri": 0,
+   "enabled": true
+  },
+  {
+   "id": "kulup-kasimpasa",
+   "name": "Kasımpaşa",
+   "type": "linkwatch",
+   "url": "http://www.kasimpasaspor.org.tr/",
+   "cat": "spor",
+   "pri": 0,
+   "enabled": true
+  },
+  {
+   "id": "kulup-konyaspor",
+   "name": "Konyaspor",
+   "type": "linkwatch",
+   "url": "https://www.konyaspor.org.tr/haberler",
+   "cat": "spor",
+   "pri": 0,
+   "enabled": true
+  },
+  {
+   "id": "kulup-alanyaspor",
+   "name": "Alanyaspor",
+   "type": "linkwatch",
+   "url": "https://www.alanyaspor.org.tr/",
+   "cat": "spor",
+   "pri": 0,
+   "enabled": true
+  },
+  {
+   "id": "kulup-rizespor",
+   "name": "Çaykur Rizespor",
+   "type": "linkwatch",
+   "url": "https://www.caykurrizespor.org.tr/",
+   "cat": "spor",
+   "pri": 0,
+   "enabled": true
+  },
+  {
+   "id": "kulup-gaziantep",
+   "name": "Gaziantep FK",
+   "type": "linkwatch",
+   "url": "https://www.gaziantepfk.org/",
+   "cat": "spor",
+   "pri": 0,
+   "enabled": true
+  },
+  {
+   "id": "kulup-genclerbirligi",
+   "name": "Gençlerbirliği",
+   "type": "linkwatch",
+   "url": "http://www.genclerbirligi.org.tr/",
+   "cat": "spor",
+   "pri": 0,
+   "enabled": true
+  },
+  {
+   "id": "kulup-kocaelispor",
+   "name": "Kocaelispor",
+   "type": "linkwatch",
+   "url": "https://kocaelispor.com.tr/",
+   "cat": "spor",
+   "pri": 0,
+   "enabled": true
+  },
+  {
+   "id": "kulup-amedspor",
+   "name": "Amedspor",
+   "type": "linkwatch",
+   "url": "https://www.amedspor.com.tr/",
+   "cat": "spor",
+   "pri": 0,
+   "enabled": true
+  },
+  {
+   "id": "kulup-corum",
+   "name": "Çorum FK",
+   "type": "linkwatch",
+   "url": "https://www.corumfk.com.tr/",
+   "cat": "spor",
+   "pri": 0,
+   "enabled": true
+  },
+  {
+   "id": "kulup-eyupspor",
+   "name": "Eyüpspor",
+   "type": "linkwatch",
+   "url": "https://eyupspor.org.tr/",
+   "cat": "spor",
+   "pri": 0,
+   "enabled": false,
+   "note": "Site JavaScript bot doğrulaması kullanıyor; sunucudan okunamıyor."
+  },
+  {
+   "id": "kulup-erzurumspor",
+   "name": "Erzurumspor FK",
+   "type": "linkwatch",
+   "url": "https://erzurumsporfk.org/",
+   "cat": "spor",
+   "pri": 0,
+   "enabled": false,
+   "note": "Site JavaScript bot doğrulaması kullanıyor; sunucudan okunamıyor."
+  },
+  {
+   "id": "x-hesaplar",
+   "name": "X hesapları",
+   "type": "xsyndication",
+   "url": "https://x.com/",
+   "cat": "spor",
+   "pri": 0,
+   "enabled": true,
+   "note": "config/accounts.json'daki hesapları X'in gömülü zaman akışı ucundan sırayla okumayı dener. Denemede büyük hesaplar (Erdoğan, dört büyükler) güncel geldi; küçük hesaplarda X eski önbellek döndürebiliyor. X bu ucu sınırlarsa 1 saat bekler. Asıl güvenilir yol paneldeki 'X'te canlı aç' düğmeleridir."
+  },
+  {
+   "id": "afad-deprem",
+   "name": "AFAD Deprem",
+   "type": "afad",
+   "url": "https://deprem.afad.gov.tr/",
+   "cat": "afet",
+   "pri": 0,
+   "enabled": true
+  },
+  {
+   "id": "usgs",
+   "name": "USGS (Dünya depremleri)",
+   "type": "usgs",
+   "url": "https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/4.5_day.atom",
+   "cat": "afet",
+   "pri": 1,
+   "enabled": true
+  },
+  {
+   "id": "mgm",
+   "name": "MGM Meteorolojik Uyarı",
+   "type": "mgm",
+   "url": "https://www.mgm.gov.tr/meteouyari/",
+   "cat": "afet",
+   "pri": 0,
+   "enabled": true
+  },
+  {
+   "id": "afad",
+   "name": "AFAD Duyurular",
+   "type": "linkwatch",
+   "url": "https://www.afad.gov.tr/",
+   "cat": "afet",
+   "pri": 1,
+   "enabled": true
+  },
+  {
+   "id": "kizilay",
+   "name": "Türk Kızılay",
+   "type": "linkwatch",
+   "url": "https://www.kizilay.org.tr/",
+   "cat": "afet",
+   "pri": 0,
+   "enabled": true
+  },
+  {
+   "id": "vali-istanbul",
+   "name": "İstanbul Valiliği",
+   "type": "linkwatch",
+   "url": "https://www.istanbul.gov.tr/",
+   "cat": "yerel",
+   "pri": 1,
+   "enabled": true
+  },
+  {
+   "id": "vali-ankara",
+   "name": "Ankara Valiliği",
+   "type": "linkwatch",
+   "url": "https://www.ankara.gov.tr/",
+   "cat": "yerel",
+   "pri": 1,
+   "enabled": true
+  },
+  {
+   "id": "vali-izmir",
+   "name": "İzmir Valiliği",
+   "type": "linkwatch",
+   "url": "https://www.izmir.gov.tr/",
+   "cat": "yerel",
+   "pri": 1,
+   "enabled": true
+  },
+  {
+   "id": "vali-bursa",
+   "name": "Bursa Valiliği",
+   "type": "linkwatch",
+   "url": "https://www.bursa.gov.tr/",
+   "cat": "yerel",
+   "pri": 0,
+   "enabled": true
+  },
+  {
+   "id": "vali-antalya",
+   "name": "Antalya Valiliği",
+   "type": "linkwatch",
+   "url": "https://www.antalya.gov.tr/",
+   "cat": "yerel",
+   "pri": 0,
+   "enabled": true
+  },
+  {
+   "id": "vali-konya",
+   "name": "Konya Valiliği",
+   "type": "linkwatch",
+   "url": "https://www.konya.gov.tr/",
+   "cat": "yerel",
+   "pri": 0,
+   "enabled": true
+  },
+  {
+   "id": "vali-adana",
+   "name": "Adana Valiliği",
+   "type": "linkwatch",
+   "url": "https://www.adana.gov.tr/",
+   "cat": "yerel",
+   "pri": 0,
+   "enabled": true
+  },
+  {
+   "id": "vali-gaziantep",
+   "name": "Gaziantep Valiliği",
+   "type": "linkwatch",
+   "url": "https://www.gaziantep.gov.tr/",
+   "cat": "yerel",
+   "pri": 0,
+   "enabled": true
+  },
+  {
+   "id": "vali-kocaeli",
+   "name": "Kocaeli Valiliği",
+   "type": "linkwatch",
+   "url": "https://www.kocaeli.gov.tr/",
+   "cat": "yerel",
+   "pri": 0,
+   "enabled": true
+  },
+  {
+   "id": "vali-diyarbakir",
+   "name": "Diyarbakır Valiliği",
+   "type": "linkwatch",
+   "url": "https://www.diyarbakir.gov.tr/",
+   "cat": "yerel",
+   "pri": 0,
+   "enabled": true
+  },
+  {
+   "id": "ibb",
+   "name": "İstanbul Büyükşehir Bel.",
+   "type": "linkwatch",
+   "url": "https://www.ibb.istanbul/",
+   "cat": "yerel",
+   "pri": 0,
+   "enabled": true
+  },
+  {
+   "id": "abb",
+   "name": "Ankara Büyükşehir Bel.",
+   "type": "linkwatch",
+   "url": "https://www.ankara.bel.tr/",
+   "cat": "yerel",
+   "pri": 0,
+   "enabled": true
+  },
+  {
+   "id": "izbb",
+   "name": "İzmir Büyükşehir Bel.",
+   "type": "linkwatch",
+   "url": "https://www.izmir.bel.tr/",
+   "cat": "yerel",
+   "pri": 0,
+   "enabled": true
+  },
+  {
+   "id": "egm",
+   "name": "Emniyet Genel Müdürlüğü",
+   "type": "linkwatch",
+   "url": "https://www.egm.gov.tr/",
+   "cat": "yargi",
+   "pri": 0,
+   "enabled": true
+  },
+  {
+   "id": "jandarma",
+   "name": "Jandarma Genel Komutanlığı",
+   "type": "linkwatch",
+   "url": "https://www.jandarma.gov.tr/",
+   "cat": "yargi",
+   "pri": 0,
+   "enabled": true
+  },
+  {
+   "id": "yargitay",
+   "name": "Yargıtay",
+   "type": "linkwatch",
+   "url": "https://www.yargitay.gov.tr/",
+   "cat": "yargi",
+   "pri": 0,
+   "enabled": true
+  },
+  {
+   "id": "hsk",
+   "name": "HSK",
+   "type": "linkwatch",
+   "url": "https://www.hsk.gov.tr/",
+   "cat": "yargi",
+   "pri": 1,
+   "enabled": true
+  },
+  {
+   "id": "aym",
+   "name": "Anayasa Mahkemesi",
+   "type": "linkwatch",
+   "url": "https://www.anayasa.gov.tr/tr/",
+   "cat": "yargi",
+   "pri": 1,
+   "enabled": true
+  },
+  {
+   "id": "rtuk",
+   "name": "RTÜK",
+   "type": "linkwatch",
+   "url": "https://www.rtuk.gov.tr/",
+   "cat": "yargi",
+   "pri": 0,
+   "enabled": true
+  },
+  {
+   "id": "ysk",
+   "name": "YSK",
+   "type": "linkwatch",
+   "url": "https://www.ysk.gov.tr/",
+   "cat": "siyaset",
+   "pri": 1,
+   "enabled": true
+  },
+  {
+   "id": "osym",
+   "name": "ÖSYM",
+   "type": "linkwatch",
+   "url": "https://www.osym.gov.tr/",
+   "cat": "egitim",
+   "pri": 1,
+   "enabled": true
+  },
+  {
+   "id": "yok",
+   "name": "YÖK",
+   "type": "linkwatch",
+   "url": "https://www.yok.gov.tr/tr",
+   "cat": "egitim",
+   "pri": 0,
+   "enabled": true
+  },
+  {
+   "id": "gtrends",
+   "name": "Google Trendler",
+   "type": "gtrends",
+   "url": "https://trends.google.com/trending/rss?geo=TR",
+   "cat": "trend",
+   "pri": 0,
+   "enabled": true
+  },
+  {
+   "id": "xtrends",
+   "name": "X (Twitter) Gündemi",
+   "type": "xtrends",
+   "url": "https://trends24.in/turkey/",
+   "cat": "trend",
+   "pri": 0,
+   "enabled": true
+  },
+  {
+   "id": "wiki",
+   "name": "Vikipedi düzenleme sıçraması",
+   "type": "wiki",
+   "url": "https://tr.wikipedia.org/",
+   "cat": "trend",
+   "pri": 0,
+   "enabled": true
+  },
+  {
+   "id": "ornek-youtube",
+   "name": "Örnek: YouTube kanalı",
+   "type": "youtube",
+   "url": "https://www.youtube.com/@KANAL_ADI",
+   "cat": "devlet",
+   "pri": 0,
+   "enabled": false,
+   "note": "Kurumun resmi YouTube kanal adresini yazıp enabled'ı true yapın. RSS ücretsizdir."
+  },
+  {
+   "id": "ornek-telegram",
+   "name": "Örnek: Telegram kanalı",
+   "type": "telegram",
+   "url": "https://t.me/s/KANAL_ADI",
+   "cat": "devlet",
+   "pri": 0,
+   "enabled": false,
+   "note": "Herkese açık Telegram kanallarının web önizlemesi ücretsiz okunur."
+  },
+  {
+   "id": "ornek-x-rss",
+   "name": "Örnek: X hesabı (RSS köprüsü)",
+   "type": "rss",
+   "url": "https://RSS-KOPRUSU/twitter/user/HESAP",
+   "cat": "devlet",
+   "pri": 1,
+   "enabled": false,
+   "note": "X resmi API'si ücretli. Kendi RSSHub kurulumunuz veya rss.app gibi bir köprü ile alınan RSS adresini buraya koyun."
+  }
+ ],
+ "team": [
+  {
+   "name": "Gündem Masası",
+   "telegram": "",
+   "whatsapp": ""
+  },
+  {
+   "name": "Ekonomi Masası",
+   "telegram": "",
+   "whatsapp": ""
+  },
+  {
+   "name": "Spor Masası",
+   "telegram": "",
+   "whatsapp": ""
+  }
+ ],
+ "accounts": [
+  {
+   "id": "superlig",
+   "name": "Süper Lig kulüpleri",
+   "cat": "spor",
+   "pri": 0,
+   "accounts": [
+    {
+     "name": "Galatasaray",
+     "x": "GalatasaraySK",
+     "site": "https://www.galatasaray.org/",
+     "fast": true
+    },
+    {
+     "name": "Fenerbahçe",
+     "x": "Fenerbahce",
+     "site": "https://www.fenerbahce.org/",
+     "fast": true
+    },
+    {
+     "name": "Beşiktaş",
+     "x": "Besiktas",
+     "site": "https://bjk.com.tr/",
+     "fast": true
+    },
+    {
+     "name": "Trabzonspor",
+     "x": "Trabzonspor",
+     "site": "https://www.trabzonspor.org.tr/",
+     "fast": true
+    },
+    {
+     "name": "Başakşehir",
+     "x": "ibfk2014",
+     "site": "https://www.ibfk.com.tr/"
+    },
+    {
+     "name": "Göztepe",
+     "x": "Goztepe",
+     "site": "https://www.goztepe.org.tr/"
+    },
+    {
+     "name": "Samsunspor",
+     "x": "Samsunspor",
+     "site": "https://samsunspor.com.tr/"
+    },
+    {
+     "name": "Kasımpaşa",
+     "x": "kasimpasa",
+     "site": "http://www.kasimpasaspor.org.tr/"
+    },
+    {
+     "name": "Konyaspor",
+     "x": "konyaspor",
+     "site": "https://www.konyaspor.org.tr/"
+    },
+    {
+     "name": "Alanyaspor",
+     "x": "Alanyaspor",
+     "site": "https://www.alanyaspor.org.tr/"
+    },
+    {
+     "name": "Çaykur Rizespor",
+     "x": "CRizesporAS",
+     "site": "https://www.caykurrizespor.org.tr/"
+    },
+    {
+     "name": "Gaziantep FK",
+     "x": "GaziantepFK",
+     "site": "https://www.gaziantepfk.org/"
+    },
+    {
+     "name": "Gençlerbirliği",
+     "x": "kirmizikara",
+     "site": "http://www.genclerbirligi.org.tr/"
+    },
+    {
+     "name": "Kocaelispor",
+     "x": "Kocaelispor",
+     "site": "https://kocaelispor.com.tr/"
+    },
+    {
+     "name": "Eyüpspor",
+     "x": null,
+     "site": "https://eyupspor.org.tr/"
+    },
+    {
+     "name": "Amedspor",
+     "x": "amedskofficial",
+     "site": "https://www.amedspor.com.tr/"
+    },
+    {
+     "name": "Erzurumspor FK",
+     "x": "erzurumspor",
+     "site": "https://erzurumsporfk.org/"
+    },
+    {
+     "name": "Çorum FK",
+     "x": null,
+     "site": "https://www.corumfk.com.tr/"
+    }
+   ]
+  },
+  {
+   "id": "kabine",
+   "name": "Cumhurbaşkanı ve kabine",
+   "cat": "devlet",
+   "pri": 1,
+   "accounts": [
+    {
+     "name": "Recep Tayyip Erdoğan",
+     "role": "Cumhurbaşkanı",
+     "x": "RTErdogan",
+     "pri": 2,
+     "fast": true
+    },
+    {
+     "name": "Cevdet Yılmaz",
+     "role": "Cumhurbaşkanı Yardımcısı",
+     "x": "_cevdetyilmaz"
+    },
+    {
+     "name": "Akın Gürlek",
+     "role": "Adalet",
+     "x": "abakingurlek"
+    },
+    {
+     "name": "Mahinur Özdemir Göktaş",
+     "role": "Aile ve Sosyal Hizmetler",
+     "x": null
+    },
+    {
+     "name": "Vedat Işıkhan",
+     "role": "Çalışma ve Sosyal Güvenlik",
+     "x": null
+    },
+    {
+     "name": "Murat Kurum",
+     "role": "Çevre, Şehircilik ve İklim Değişikliği",
+     "x": "murat_kurum"
+    },
+    {
+     "name": "Hakan Fidan",
+     "role": "Dışişleri",
+     "x": "HakanFidan",
+     "cat": "dis",
+     "fast": true
+    },
+    {
+     "name": "Alparslan Bayraktar",
+     "role": "Enerji ve Tabii Kaynaklar",
+     "x": null
+    },
+    {
+     "name": "Osman Aşkın Bak",
+     "role": "Gençlik ve Spor",
+     "x": "OA_Bak"
+    },
+    {
+     "name": "Mehmet Şimşek",
+     "role": "Hazine ve Maliye",
+     "x": "memetsimsek",
+     "cat": "ekonomi",
+     "fast": true
+    },
+    {
+     "name": "Mustafa Çiftçi",
+     "role": "İçişleri",
+     "x": null
+    },
+    {
+     "name": "Mehmet Nuri Ersoy",
+     "role": "Kültür ve Turizm",
+     "x": "MehmetErsoyTR"
+    },
+    {
+     "name": "Yusuf Tekin",
+     "role": "Millî Eğitim",
+     "x": "Yusuf__Tekin",
+     "cat": "egitim"
+    },
+    {
+     "name": "Yaşar Güler",
+     "role": "Millî Savunma (bakanlık hesabı)",
+     "x": "tcsavunma",
+     "cat": "yargi"
+    },
+    {
+     "name": "Kemal Memişoğlu",
+     "role": "Sağlık",
+     "x": "drmemisoglu",
+     "cat": "saglik"
+    },
+    {
+     "name": "Mehmet Fatih Kacır",
+     "role": "Sanayi ve Teknoloji",
+     "x": "mfatihkacir"
+    },
+    {
+     "name": "İbrahim Yumaklı",
+     "role": "Tarım ve Orman",
+     "x": null
+    },
+    {
+     "name": "Ömer Bolat",
+     "role": "Ticaret",
+     "x": "omerbolatTR",
+     "cat": "ekonomi"
+    },
+    {
+     "name": "Abdulkadir Uraloğlu",
+     "role": "Ulaştırma ve Altyapı",
+     "x": "a_uraloglu"
+    }
+   ]
+  },
+  {
+   "id": "eklenen",
+   "name": "Eklediğim hesaplar",
+   "cat": "devlet",
+   "pri": 0,
+   "accounts": [
+    {
+     "name": "@mustafaciftcitr",
+     "x": "mustafaciftcitr",
+     "cat": "devlet",
+     "pri": 1,
+     "fast": false,
+     "user": true,
+     "uid": "u-mustafaciftcitr-qw59"
+    }
+   ]
+  }
+ ],
+ "workflow": "collect.yml",
+ "keepHours": 72,
+ "repo": "tarikkizildag-collab/resmi-akis"
+}
