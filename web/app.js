@@ -553,13 +553,37 @@
     if (!hits.length) return;
     beep(hits[0].p === 2);
     if (!('Notification' in window) || Notification.permission !== 'granted') return;
-    for (const i of hits.slice(0, 3)) {
-      try {
-        const nt = new Notification(`${i.p === 2 ? '🔴 ' : ''}${SRC[i.s]?.name || i.s}`, { body: i.title, tag: i.id, icon: 'icon.svg', requireInteraction: i.p === 2 });
-        nt.onclick = () => { window.focus(); window.open(i.url, '_blank', 'noopener'); markRead(i.id); };
-      } catch { /* mobilde yalnızca kurulu uygulamada */ }
-    }
+    const more = hits.length - 3;
+    hits.slice(0, 3).forEach((i, k) => showNote(`${i.p === 2 ? '🔴 ' : i.p === 1 ? '🟠 ' : ''}${SRC[i.s]?.name || i.s}`,
+      { body: i.title + (k === 2 && more > 0 ? `\n+${more} yeni bildirim daha` : ''), tag: i.id, requireInteraction: i.p === 2 }, i.url, () => markRead(i.id)));
   }
+  // Chrome'da (özellikle Android'de) bildirim service worker üzerinden gösterilmeli; new Notification() orada hata verir.
+  async function showNote(title, opts, url, onClick) {
+    const o = { icon: 'icon-192.png', badge: 'icon-192.png', lang: 'tr', ...opts, data: { url: url || location.href } };
+    try {
+      const reg = 'serviceWorker' in navigator ? await Promise.race([navigator.serviceWorker.getRegistration(), new Promise((r) => setTimeout(r, 1500))]) : null;
+      if (reg?.showNotification) { await reg.showNotification(title, o); return true; }
+    } catch (e) { console.warn('SW bildirimi', e); }
+    try {
+      const nt = new Notification(title, o);
+      nt.onclick = () => { window.focus(); if (url) window.open(url, '_blank', 'noopener'); onClick?.(); nt.close(); };
+      return true;
+    } catch (e) { console.warn('Bildirim', e); return false; }
+  }
+  function renderBell() {
+    const on = S.notif.enabled && 'Notification' in window && Notification.permission === 'granted';
+    const b = $('#btnNotify'); b.classList.toggle('off', !on);
+    b.title = on ? 'Bildirimler açık' : 'Bildirimler kapalı · açmak için tıklayın';
+  }
+  async function askPermission() {
+    if (!('Notification' in window)) return 'unsupported';
+    if (Notification.permission === 'default') { try { await Notification.requestPermission(); } catch { /* eski tarayıcı */ } }
+    return Notification.permission;
+  }
+  const OS_HINT = /Mac/.test(navigator.platform) ? 'Mac’te: Sistem Ayarları → Bildirimler → Google Chrome → “Bildirimlere izin ver” açık olmalı; “Rahatsız Etme/Odak” kapalı olmalı.'
+    : /Win/.test(navigator.platform) ? 'Windows’ta: Ayarlar → Sistem → Bildirimler → Google Chrome açık olmalı; “Rahatsız etmeyin” kapalı olmalı.'
+    : /Android/.test(navigator.userAgent) ? 'Android’de: Ayarlar → Uygulamalar → Chrome → Bildirimler açık olmalı.' : '';
+  const PERM_FIX = 'Adres çubuğunun solundaki simgeye (kilit/ayar) tıklayın → Bildirimler → İzin ver, sonra sayfayı yenileyin.';
 
   // ------------------------------------------------------------ eylemler
   function markRead(id) {
@@ -806,21 +830,33 @@
       <label class="tog"><input type="checkbox" id="nSound" ${n.sound ? 'checked' : ''}><span>Sesli uyarı</span></label>
       <label class="field">Hangi öncelikte?<select id="nPri">${PRI.map((p, i) => `<option value="${i}" ${n.minPri === i ? 'selected' : ''}>${p}${i ? ' ve üstü' : ' (hepsi)'}</option>`).join('')}</select></label>
       <div class="field">Hangi ekranlar için?<div class="checks">${allViews().map((v) => `<label><input type="checkbox" name="nv" value="${esc(v.id)}" ${(n.views || []).includes(v.id) ? 'checked' : ''}>${esc(v.name)}</label>`).join('')}</div></div>
-      <p>İzin durumu: <b>${{ granted: 'izin verildi', denied: 'engellendi (tarayıcı ayarlarından açın)', default: 'henüz sorulmadı', unsupported: 'bu tarayıcı desteklemiyor (iPhone’da önce “Ana Ekrana Ekle”)' }[perm]}</b></p>
+      <p>İzin durumu: <b>${{ granted: 'izin verildi', denied: 'engellendi', default: 'henüz sorulmadı', unsupported: 'bu tarayıcı desteklemiyor (iPhone’da önce “Ana Ekrana Ekle”)' }[perm]}</b>${perm === 'denied' ? `<br>${PERM_FIX}` : ''}</p>
+      <p class="hint">Sekme açık kalmalı (arka planda olabilir). Chrome’un “Bellek Tasarrufu” uzun süre bakılmayan sekmeyi uyutur: Ayarlar → Performans → “Bu siteleri her zaman etkin tut”a <b>tarikkizildag-collab.github.io</b> ekleyin.</p>
+      <div id="nMsg"></div>
       <div class="row end"><button type="button" class="btn ghost" id="nTest">Test et</button><button type="button" class="btn red" id="nSave">Kaydet</button></div>`);
     $('#nSave').onclick = async () => {
       S.notif = { enabled: $('#nOn').checked, sound: $('#nSound').checked, minPri: +$('#nPri').value, views: $$('input[name=nv]:checked').map((i) => i.value) };
       if (!S.notif.views.length) S.notif.views = ['all'];
       LS.set('notif', S.notif);
-      if (S.notif.enabled && 'Notification' in window && Notification.permission === 'default') { try { await Notification.requestPermission(); } catch { /* yok */ } }
-      dlg.close(); toast('Bildirim ayarları kaydedildi');
+      renderBell();
+      if (S.notif.enabled) {
+        const p = await askPermission();
+        if (p === 'denied') { $('#nMsg').innerHTML = `<div class="note err">Chrome bu site için bildirimleri engellemiş. ${PERM_FIX}</div>`; return; }
+      }
+      dlg.close(); toast(S.notif.enabled ? 'Bildirimler açık' : 'Bildirimler kapalı');
     };
     $('#nTest').onclick = async () => {
-      beep(true);
-      if ('Notification' in window) {
-        if (Notification.permission === 'default') { try { await Notification.requestPermission(); } catch { /* yok */ } }
-        try { new Notification('Resmî Akış', { body: 'Test: bildirimler çalışıyor.' }); } catch { toast('Bu ortamda bildirim gösterilemiyor'); }
-      }
+      if (!$('#nOn').checked) $('#nOn').checked = true;
+      S.notif = { ...S.notif, enabled: true }; LS.set('notif', S.notif); renderBell();
+      S.notif.sound = $('#nSound').checked; beep(true);
+      const p = await askPermission();
+      const m = $('#nMsg');
+      if (p === 'unsupported') { m.innerHTML = '<div class="note err">Bu tarayıcı bildirim desteklemiyor.</div>'; return; }
+      if (p === 'denied') { m.innerHTML = `<div class="note err">Chrome bu site için bildirimleri engellemiş. ${PERM_FIX}</div>`; return; }
+      if (p !== 'granted') { m.innerHTML = '<div class="note">İzin penceresi kapatıldı. “Test et”e tekrar basıp “İzin ver”i seçin.</div>'; return; }
+      const ok = await showNote('Resmî Akış · test', { body: 'Bildirimler çalışıyor. Yeni gelişmeler böyle görünecek.', tag: 'ra-test' }, location.href);
+      m.innerHTML = ok ? `<div class="note">Test bildirimi gönderildi. Ekranın köşesinde görmediyseniz sorun işletim sistemi ayarındadır. ${OS_HINT}</div>`
+        : `<div class="note err">Bildirim gösterilemedi. Sayfayı yenileyip tekrar deneyin. ${OS_HINT}</div>`;
     };
   }
 
@@ -936,6 +972,7 @@
   $('#newbar').addEventListener('click', () => { S.pending = []; $('#newbar').hidden = true; $('#feedView').scrollTo({ top: 0, behavior: 'smooth' }); });
   $('#feedView').addEventListener('scroll', () => { if ($('#feedView').scrollTop < 60 && S.pending.length) { S.pending = []; $('#newbar').hidden = true; } }, { passive: true });
   $('#btnNotify').addEventListener('click', notifyDialog);
+  renderBell();
   $('#btnSettings').addEventListener('click', settingsDialog);
   $('#btnScan').addEventListener('click', scan);
   $('#btnCols').addEventListener('click', () => { S.colmode = !S.colmode; LS.set('colmode', S.colmode); go('feed'); });

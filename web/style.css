@@ -253,6 +253,11 @@ h1,h2,h3,.brand,.time,.num{font-family:"Schibsted Grotesk",Inter,system-ui,sans-
 .tbl th{position:sticky;top:0;background:var(--surface);font-weight:600;font-size:12.5px;color:var(--muted)}
 .note{padding:12px 14px;border-radius:12px;background:var(--surface);font-size:13.5px;color:var(--ink2);line-height:1.5}
 .note.warn{background:var(--amberbg);color:var(--amber)}
+.note.err{background:color-mix(in srgb,var(--red,#d0342c) 10%,transparent);color:var(--red,#d0342c)}
+#nMsg .note{margin-top:10px}
+#btnNotify.off{opacity:.55}
+#btnNotify.off::after{content:'';position:absolute;left:9px;right:9px;top:50%;height:2px;background:currentColor;transform:rotate(-40deg);border-radius:2px}
+#btnNotify{position:relative}
 .toast{position:fixed;left:50%;bottom:calc(88px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:11px 18px;border-radius:12px;font-size:14px;font-weight:500;z-index:60;box-shadow:var(--pop);max-width:calc(100vw - 32px);animation:drop .2s ease-out}
 .tabbar,.only-m{display:none}
 
