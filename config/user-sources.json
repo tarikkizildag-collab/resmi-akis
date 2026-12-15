@@ -9,6 +9,15 @@
       "pri": 1,
       "x": "mustafaciftcitr",
       "added": "2026-12-11T12:29:40.029Z"
+    },
+    {
+      "id": "u-meclis-komisyon-tutanaklari-4e40",
+      "name": "Meclis Komisyon Tutanakları",
+      "type": "linkwatch",
+      "cat": "devlet",
+      "pri": 0,
+      "url": "https://www.tbmm.gov.tr/Tutanaklar/KomisyonTutanaklari",
+      "added": "2026-12-15T11:22:51.888Z"
     }
   ]
 }
