@@ -8,7 +8,12 @@ name: Resmî Akış toplayıcı
 on:
   schedule:
     - cron: "*/15 * * * *"   # yedek (GitHub yoğunlukta geciktirebilir)
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      site:
+        description: "Siteyi de yeniden yayınla"
+        type: boolean
+        default: false
   push:
     branches: [main]
     paths: ["web/**", "config/**", "collector/**", ".github/workflows/**"]
@@ -65,18 +70,25 @@ jobs:
           git commit -q -m "veri $(date -u +%FT%TZ)"
           git push -q -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" data:data
 
+      # Pages yalnızca kod/ayar değişince (push) ya da elle "site" girdisiyle yayınlanır.
+      # Panel güncel veriyi doğrudan "data" dalından okur; her turda Pages'i yeniden yayınlamak gerekmez
+      # (aynı sürümün tekrar tekrar yayınlanması Pages'te takılmaya yol açıyordu).
       - name: Siteyi hazırla
+        if: github.event_name == 'push' || inputs.site == true
         run: |
           mkdir -p _site
           cp -r web/* _site/
           cp -r data/public _site/data
           touch _site/.nojekyll
 
-      - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v3
+      - if: github.event_name == 'push' || inputs.site == true
+        uses: actions/configure-pages@v5
+      - if: github.event_name == 'push' || inputs.site == true
+        uses: actions/upload-pages-artifact@v3
         with:
           path: _site
       - id: deploy
+        if: github.event_name == 'push' || inputs.site == true
         continue-on-error: true
         uses: actions/deploy-pages@v4
       # GitHub yüklenen paketi bazen birkaç saniye geç görüyor; ilk deneme düşerse 30 sn bekleyip yeniden dene.

@@ -10,8 +10,13 @@
   const TRM = { ç: 'c', ğ: 'g', ı: 'i', ö: 'o', ş: 's', ü: 'u', â: 'a', î: 'i', û: 'u' };
   const norm = (s) => String(s ?? '').toLocaleLowerCase('tr-TR').replace(/[çğıöşüâîû]/g, (c) => TRM[c]).normalize('NFD').replace(/[̀-ͯ]/g, '');
   const PRI = ['Normal', 'Önemli', 'Acil'];
+  // Veri, toplayıcının her turda güncellediği "data" dalından (GitHub ham dosya sunucusu) okunur.
+  // Pages yalnızca kod değişince yayınlanır; böylece Pages gecikse de akış güncel kalır.
+  // github.io dışında (önizleme, yerel) sayfanın yanındaki data/ klasörü kullanılır.
+  const GH = location.hostname.endsWith('.github.io') ? `${location.hostname.split('.')[0]}/${location.pathname.split('/').filter(Boolean)[0] || ''}` : '';
+  const RAW = GH && !GH.endsWith('/') ? `https://raw.githubusercontent.com/${GH}/data/public/` : '';
   const DATA = 'data/';
-  const POLL_MS = 30000;
+  const POLL_MS = 60000;
   const SCAN_EVERY_MIN = 10;
 
   const S = {
@@ -451,7 +456,15 @@
   }
 
   // ------------------------------------------------------------ veri
+  let useRaw = !!RAW;
   async function getJSON(path) {
+    if (useRaw) {
+      try {
+        const r = await fetch(`${RAW}${path}`, { cache: 'no-store' });
+        if (r.ok) return await r.json();
+        if (r.status === 404 && path.startsWith('status')) throw new Error('404');
+      } catch (e) { if (path.startsWith('status')) throw e; /* ham sunucuya ulaşılamadı: Pages kopyasına düş */ }
+    }
     const r = await fetch(`${DATA}${path}${path.includes('?') ? '&' : '?'}t=${Date.now()}`, { cache: 'no-store' });
     if (!r.ok) throw new Error(`${path}: HTTP ${r.status}`);
     return r.json();
