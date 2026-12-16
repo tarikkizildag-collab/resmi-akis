@@ -2,7 +2,7 @@
   "name": "resmi-akis",
   "version": "1.0.0",
   "private": true,
-  "description": "Resmî Akış — resmi açıklamalar, bildirimler ve ani yükselişler için ücretsiz haber masası paneli",
+  "description": "Haber Atlası — resmi açıklamalar, bildirimler ve ani yükselişler için ücretsiz haber masası paneli",
   "type": "module",
   "scripts": {
     "collect": "node collector/collect.mjs",

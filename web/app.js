@@ -1,4 +1,4 @@
-/* Resmî Akış — istemci (v2). Veri: data/config.json, data/latest.json, data/meta.json, data/archive/*.json */
+/* Haber Atlası — istemci (v2). Veri: data/config.json, data/latest.json, data/meta.json, data/archive/*.json */
 {
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -465,7 +465,7 @@
     const items = ozItems(), [, label] = ozWindow();
     const acil = items.filter((i) => i.p === 2), imp = items.filter((i) => i.p === 1 && i.s !== 'kap' && i.c !== 'trend');
     const xt = items.filter((i) => SRC[i.s]?.type === 'xtrends');
-    const L = [`RESMÎ AKIŞ · ${label.toUpperCase()}`, `${items.length} bildirim · ${acil.length} acil · ${imp.length} önemli`, ''];
+    const L = [`HABER ATLASI · ${label.toUpperCase()}`, `${items.length} bildirim · ${acil.length} acil · ${imp.length} önemli`, ''];
     if (acil.length) { L.push('ACİL'); acil.slice(0, 10).forEach((i) => L.push(`• ${fmtTime(i.ts)} ${SRC[i.s]?.name || i.s}: ${i.title}`)); L.push(''); }
     if (imp.length) { L.push('ÖNEMLİ'); imp.slice(0, 12).forEach((i) => L.push(`• ${fmtTime(i.ts)} ${SRC[i.s]?.name || i.s}: ${i.title}`)); L.push(''); }
     if (xt.length) { L.push('X GÜNDEMİ'); L.push(xt.slice(0, 8).map((i) => i.title.replace(/^X gündemine hızlı giriş:\s*/i, '')).join(' · ')); L.push(''); }
@@ -672,7 +672,7 @@
   }
   function updateTitle() {
     const n = [...S.fresh].filter((id) => !S.read.has(id)).length;
-    document.title = (n ? `(${n}) ` : '') + (S.cfg.siteTitle || 'Resmî Akış');
+    document.title = (n ? `(${n}) ` : '') + (S.cfg.siteTitle || 'Haber Atlası');
     const b = $('#notifyBadge'); b.hidden = !n; b.textContent = n > 99 ? '99+' : n;
   }
   function renderMain() {
@@ -1110,7 +1110,7 @@
       if (p === 'unsupported') { m.innerHTML = '<div class="note err">Bu tarayıcı bildirim desteklemiyor.</div>'; return; }
       if (p === 'denied') { m.innerHTML = `<div class="note err">Chrome bu site için bildirimleri engellemiş. ${PERM_FIX}</div>`; return; }
       if (p !== 'granted') { m.innerHTML = '<div class="note">İzin penceresi kapatıldı. “Test et”e tekrar basıp “İzin ver”i seçin.</div>'; return; }
-      const ok = await showNote('Resmî Akış · test', { body: 'Bildirimler çalışıyor. Yeni gelişmeler böyle görünecek.', tag: 'ra-test' }, location.href);
+      const ok = await showNote('Haber Atlası · test', { body: 'Bildirimler çalışıyor. Yeni gelişmeler böyle görünecek.', tag: 'ra-test' }, location.href);
       m.innerHTML = ok ? `<div class="note">Test bildirimi gönderildi. Ekranın köşesinde görmediyseniz sorun işletim sistemi ayarındadır. ${OS_HINT}</div>`
         : `<div class="note err">Bildirim gösterilemedi. Sayfayı yenileyip tekrar deneyin. ${OS_HINT}</div>`;
     };
@@ -1282,7 +1282,7 @@
     applyTheme();
     try { S.cfg = await getJSON('config.json'); } catch { /* boş */ }
     indexCfg();
-    $('#siteTitle').textContent = S.cfg.siteTitle || 'Resmî Akış';
+    $('#siteTitle').textContent = S.cfg.siteTitle || 'Haber Atlası';
     let h = location.hash.slice(1);
     if (h.startsWith('masa=')) {
       const code = decodeURIComponent(h.slice(5));

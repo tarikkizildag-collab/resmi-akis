@@ -109,10 +109,11 @@
       "id": "dmm-gn",
       "name": "Dezenformasyonla Mücadele Merkezi",
       "type": "gnews",
-      "url": "https://news.google.com/rss/search?q=site:dmm.gov.tr+when:3d&hl=tr&gl=TR&ceid=TR:tr",
+      "url": "https://news.google.com/rss/search?q=%22Dezenformasyonla+M%C3%BCcadele+Merkezi%22+when:1d&hl=tr&gl=TR&ceid=TR:tr",
       "cat": "devlet",
       "pri": 1,
-      "note": "dmm.gov.tr yurt dışından açılmadığı için Google Haberler'in dizinlediği DMM sayfaları"
+      "note": "dmm.gov.tr yurt dışından açılmıyor ve Google'da dizinli değil; DMM açıklamalarını aktaran haberler üzerinden (başlıkta DMM geçenler)",
+      "include": "DMM|Dezenformasyon"
     },
     {
       "id": "resmigazete",
@@ -750,11 +751,12 @@
     {
       "id": "bb-adana",
       "name": "Adana Büyükşehir Bel.",
-      "type": "linkwatch",
-      "url": "https://www.adana.bel.tr/",
+      "type": "gnews",
+      "url": "https://news.google.com/rss/search?q=site:adana.bel.tr+when:2d&hl=tr&gl=TR&ceid=TR:tr",
       "cat": "yerel",
       "pri": 0,
-      "group": "belediye"
+      "group": "belediye",
+      "note": "Belediye sitesi yurt dışından açılmadığı (ya da içerik sonradan yüklendiği) için Google Haberler'in dizinlediği sayfaları"
     },
     {
       "id": "bb-antalya",
@@ -768,11 +770,12 @@
     {
       "id": "bb-aydin",
       "name": "Aydın Büyükşehir Bel.",
-      "type": "linkwatch",
-      "url": "https://www.aydin.bel.tr/",
+      "type": "gnews",
+      "url": "https://news.google.com/rss/search?q=site:aydin.bel.tr+when:2d&hl=tr&gl=TR&ceid=TR:tr",
       "cat": "yerel",
       "pri": 0,
-      "group": "belediye"
+      "group": "belediye",
+      "note": "Belediye sitesi yurt dışından açılmadığı (ya da içerik sonradan yüklendiği) için Google Haberler'in dizinlediği sayfaları"
     },
     {
       "id": "bb-balikesir",
@@ -822,11 +825,12 @@
     {
       "id": "bb-eskisehir",
       "name": "Eskişehir Büyükşehir Bel.",
-      "type": "linkwatch",
-      "url": "https://www.eskisehir.bel.tr/",
+      "type": "gnews",
+      "url": "https://news.google.com/rss/search?q=site:eskisehir.bel.tr+when:2d&hl=tr&gl=TR&ceid=TR:tr",
       "cat": "yerel",
       "pri": 0,
-      "group": "belediye"
+      "group": "belediye",
+      "note": "Belediye sitesi yurt dışından açılmadığı (ya da içerik sonradan yüklendiği) için Google Haberler'in dizinlediği sayfaları"
     },
     {
       "id": "bb-gaziantep",
@@ -867,29 +871,32 @@
     {
       "id": "bb-kocaeli",
       "name": "Kocaeli Büyükşehir Bel.",
-      "type": "linkwatch",
-      "url": "https://www.kocaeli.bel.tr/",
+      "type": "gnews",
+      "url": "https://news.google.com/rss/search?q=site:kocaeli.bel.tr+when:2d&hl=tr&gl=TR&ceid=TR:tr",
       "cat": "yerel",
       "pri": 0,
-      "group": "belediye"
+      "group": "belediye",
+      "note": "Belediye sitesi yurt dışından açılmadığı (ya da içerik sonradan yüklendiği) için Google Haberler'in dizinlediği sayfaları"
     },
     {
       "id": "bb-konya",
       "name": "Konya Büyükşehir Bel.",
-      "type": "linkwatch",
-      "url": "https://www.konya.bel.tr/",
+      "type": "gnews",
+      "url": "https://news.google.com/rss/search?q=site:konya.bel.tr+when:2d&hl=tr&gl=TR&ceid=TR:tr",
       "cat": "yerel",
       "pri": 0,
-      "group": "belediye"
+      "group": "belediye",
+      "note": "Belediye sitesi yurt dışından açılmadığı (ya da içerik sonradan yüklendiği) için Google Haberler'in dizinlediği sayfaları"
     },
     {
       "id": "bb-malatya",
       "name": "Malatya Büyükşehir Bel.",
-      "type": "linkwatch",
-      "url": "https://www.malatya.bel.tr/",
+      "type": "gnews",
+      "url": "https://news.google.com/rss/search?q=site:malatya.bel.tr+when:2d&hl=tr&gl=TR&ceid=TR:tr",
       "cat": "yerel",
       "pri": 0,
-      "group": "belediye"
+      "group": "belediye",
+      "note": "Belediye sitesi yurt dışından açılmadığı (ya da içerik sonradan yüklendiği) için Google Haberler'in dizinlediği sayfaları"
     },
     {
       "id": "bb-manisa",
@@ -912,20 +919,22 @@
     {
       "id": "bb-mersin",
       "name": "Mersin Büyükşehir Bel.",
-      "type": "linkwatch",
-      "url": "https://www.mersin.bel.tr/",
+      "type": "gnews",
+      "url": "https://news.google.com/rss/search?q=site:mersin.bel.tr+when:2d&hl=tr&gl=TR&ceid=TR:tr",
       "cat": "yerel",
       "pri": 0,
-      "group": "belediye"
+      "group": "belediye",
+      "note": "Belediye sitesi yurt dışından açılmadığı (ya da içerik sonradan yüklendiği) için Google Haberler'in dizinlediği sayfaları"
     },
     {
       "id": "bb-mugla",
       "name": "Muğla Büyükşehir Bel.",
-      "type": "linkwatch",
-      "url": "https://www.mugla.bel.tr/",
+      "type": "gnews",
+      "url": "https://news.google.com/rss/search?q=site:mugla.bel.tr+when:2d&hl=tr&gl=TR&ceid=TR:tr",
       "cat": "yerel",
       "pri": 0,
-      "group": "belediye"
+      "group": "belediye",
+      "note": "Belediye sitesi yurt dışından açılmadığı (ya da içerik sonradan yüklendiği) için Google Haberler'in dizinlediği sayfaları"
     },
     {
       "id": "bb-ordu",
@@ -939,20 +948,22 @@
     {
       "id": "bb-sakarya",
       "name": "Sakarya Büyükşehir Bel.",
-      "type": "linkwatch",
-      "url": "https://www.sakarya.bel.tr/",
+      "type": "gnews",
+      "url": "https://news.google.com/rss/search?q=site:sakarya.bel.tr+when:2d&hl=tr&gl=TR&ceid=TR:tr",
       "cat": "yerel",
       "pri": 0,
-      "group": "belediye"
+      "group": "belediye",
+      "note": "Belediye sitesi yurt dışından açılmadığı (ya da içerik sonradan yüklendiği) için Google Haberler'in dizinlediği sayfaları"
     },
     {
       "id": "bb-samsun",
       "name": "Samsun Büyükşehir Bel.",
-      "type": "linkwatch",
-      "url": "https://www.samsun.bel.tr/",
+      "type": "gnews",
+      "url": "https://news.google.com/rss/search?q=site:samsun.bel.tr+when:2d&hl=tr&gl=TR&ceid=TR:tr",
       "cat": "yerel",
       "pri": 0,
-      "group": "belediye"
+      "group": "belediye",
+      "note": "Belediye sitesi yurt dışından açılmadığı (ya da içerik sonradan yüklendiği) için Google Haberler'in dizinlediği sayfaları"
     },
     {
       "id": "bb-sanliurfa",
@@ -984,11 +995,12 @@
     {
       "id": "bb-van",
       "name": "Van Büyükşehir Bel.",
-      "type": "linkwatch",
-      "url": "https://www.van.bel.tr/",
+      "type": "gnews",
+      "url": "https://news.google.com/rss/search?q=site:van.bel.tr+when:2d&hl=tr&gl=TR&ceid=TR:tr",
       "cat": "yerel",
       "pri": 0,
-      "group": "belediye"
+      "group": "belediye",
+      "note": "Belediye sitesi yurt dışından açılmadığı (ya da içerik sonradan yüklendiği) için Google Haberler'in dizinlediği sayfaları"
     },
     {
       "id": "egm",

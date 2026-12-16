@@ -1,6 +1,6 @@
 {
-  "name": "Resmî Akış",
-  "short_name": "Resmî Akış",
+  "name": "Haber Atlası",
+  "short_name": "Haber Atlası",
   "description": "Resmi açıklamalar, bildirimler ve ani yükselişler için haber masası paneli",
   "start_url": "./",
   "scope": "./",

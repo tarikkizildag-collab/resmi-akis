@@ -1,4 +1,4 @@
-# Resmî Akış: haber masası için resmi açıklama paneli
+# Haber Atlası: haber masası için resmi açıklama paneli
 
 Bakanlıklardan, Cumhurbaşkanlığından, KAP'tan, Resmî Gazete'den, AFAD ve MGM'den, valiliklerden, kulüplerden ve düzenleyici kurumlardan gelen son açıklamaları tek bir canlı akışta toplar. X ve Google'da ani yükselen konuları, Vikipedi'deki düzenleme sıçramalarını da yakalar. Önemli olanları Telegram'a ve telefona bildirir.
 
@@ -23,7 +23,7 @@ GitHub Actions (10 dk'da bir)                GitHub Pages
 2. **Dosyaları yükleyin.** Bu klasörün içeriğini depoya yükleyin (`Add file → Upload files`, klasörleri sürükleyip bırakabilirsiniz). `.github` klasörünün de yüklendiğinden emin olun: macOS'ta gizli dosyaları görmek için Finder'da `Cmd + Shift + .` tuşlarına basın. GitHub Desktop kullanmak daha kolaydır.
 3. **Pages'i açın:** `Settings → Pages → Build and deployment → Source: GitHub Actions`.
 4. **Yazma izni verin:** `Settings → Actions → General → Workflow permissions → Read and write permissions → Save`.
-5. **İlk çalıştırma:** `Actions` sekmesi → (istenirse "I understand… enable") → soldan **Resmî Akış toplayıcı** → **Run workflow**.
+5. **İlk çalıştırma:** `Actions` sekmesi → (istenirse "I understand… enable") → soldan **Haber Atlası toplayıcı** → **Run workflow**.
 6. 1–2 dakika sonra site şu adreste açılır: `https://KULLANICI_ADINIZ.github.io/resmi-akis/`
 
 > İlk taramada sitelerdeki mevcut bağlantılar "görüldü" olarak kayda alınır, akışa düşmez. Böylece ilk gün eski haberlerle dolmaz. Tarihli kaynaklar (KAP, TCMB, Dışişleri RSS, AFAD, MGM) son 72 saatini hemen gösterir; diğerlerinde bundan sonra yayımlanan her yeni içerik akışa düşer.

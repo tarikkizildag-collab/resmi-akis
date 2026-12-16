@@ -84,7 +84,7 @@ export async function sendShiftDigest(items, { settings, sources }) {
   const line = (i) => `${ICON[i.p]} ${hhmm(i.ts)} <b>${esc(name[i.s] || i.s)}</b>: <a href="${esc(i.url)}">${esc(i.title.slice(0, 160))}</a>`;
   const repo = process.env.GITHUB_REPOSITORY || '';
   const panel = repo ? `https://${repo.split('/')[0]}.github.io/${repo.split('/')[1]}/#ozet` : '';
-  const L = [`🗂 <b>Vardiya devir özeti</b> · ${hhmm(start.toISOString())}–${hhmm(end.toISOString())}`, `${inWin.length} bildirim · ${acil.length} acil · ${imp.length} önemli${kapImp ? ` · ${kapImp} önemli KAP` : ''}`];
+  const L = [`🗂 <b>Haber Atlası · Vardiya devir özeti</b> · ${hhmm(start.toISOString())}–${hhmm(end.toISOString())}`, `${inWin.length} bildirim · ${acil.length} acil · ${imp.length} önemli${kapImp ? ` · ${kapImp} önemli KAP` : ''}`];
   if (acil.length) L.push('', '<b>Acil</b>', ...acil.slice(0, 8).map(line));
   if (imp.length) L.push('', '<b>Önemli</b>', ...imp.slice(0, 10).map(line));
   if (xt.length) L.push('', `<b>X gündemine girenler:</b> ${esc(xt.join(' · '))}`);

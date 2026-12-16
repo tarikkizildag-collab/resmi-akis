@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Resmî Akış toplayıcısı: kaynakları tarar, yeni öğeleri bulur, JSON üretir, bildirim yollar.
+// Haber Atlası toplayıcısı: kaynakları tarar, yeni öğeleri bulur, JSON üretir, bildirim yollar.
 // Kullanım: node collector/collect.mjs [--dry] [--no-notify] [--only=id1,id2]
 import fs from 'node:fs';
 import path from 'node:path';
