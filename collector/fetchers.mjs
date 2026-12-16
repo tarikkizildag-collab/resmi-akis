@@ -485,5 +485,32 @@ export async function xsyndication(src, ctx) {
   return { items };
 }
 
+// ---------------------------------------------------------------- genel başlık zenginleştirme
+// "BASIN AÇIKLAMASI", "DUYURU" ya da yalnızca büyük harfli kısa başlıklar bir şey anlatmıyor:
+// sayfanın kendisini açıp gerçek başlığı (og:title / h1) ya da ilk anlamlı cümleyi getirir.
+const GENERIC_RE = /^(basın açıklaması|basın duyurusu|basın bülteni|kamuoyu (açıklaması|duyurusu)|duyuru|önemli duyuru|açıklama|haber|bilgi notu|ilan|genelge|yazılı açıklama)(?![a-zçğıöşü0-9]).{0,24}$/i;
+export function isGenericTitle(t = '') {
+  const x = t.trim();
+  if (GENERIC_RE.test(x.toLocaleLowerCase('tr-TR'))) return true;
+  return x.length <= 32 && x === x.toLocaleUpperCase('tr-TR') && /[A-ZÇĞİÖŞÜ]{3}/.test(x) && x.split(/\s+/).length <= 4;
+}
+export async function enrichPage(url, orig) {
+  const { text } = await fetchText(url, { timeout: 12000 });
+  const $ = cheerio.load(text);
+  const site = clean($('meta[property="og:site_name"]').attr('content'));
+  const strip = (t) => clean(t).replace(/\s*[|–—-]\s*[^|–—-]{2,60}$/, (m) => (site && m.includes(site)) || /bakanl|başkanl|valili|belediye|kurum|müdürlü|tff|federasyon/i.test(m) ? '' : m).trim();
+  const same = (t) => !t || norm(t) === norm(orig) || isGenericTitle(t) || (site && norm(t) === norm(site));
+  const cands = [$('meta[property="og:title"]').attr('content'), $('h1').first().text(), $('h2').first().text(), $('title').first().text()].map((t) => strip(t || ''));
+  let picked = cands.find((t) => !same(t) && t.length >= 12);
+  const desc = clean($('meta[name="description"]').attr('content') || $('meta[property="og:description"]').attr('content') || '');
+  const para = $('article p, .content p, .news-detail p, .haber-detay p, main p, p').map((_, p) => clean($(p).text())).get().find((t) => t.length >= 60 && !/çerez|cookie|kvkk|copyright|tüm hakları/i.test(t)) || '';
+  const goodDesc = desc.length >= 40 && !same(desc) ? desc : '';
+  if (!picked) picked = truncate((goodDesc || para).replace(/\s+/g, ' '), 160);
+  if (!picked) return null;
+  const head = (t) => t.slice(0, 40);
+  const summary = goodDesc && !picked.startsWith(head(goodDesc)) ? goodDesc : para && !picked.startsWith(head(para)) ? para : '';
+  return { title: truncate(`${orig.trim()} — ${picked}`, 300), summary: truncate(summary, 280) };
+}
+
 export const FETCHERS = { gnews, xsyndication, tuik, linkwatch, rss, youtube, telegram, kap, resmigazete, afad, usgs, mgm, gtrends, xtrends, wiki };
 export { makeMatcher };

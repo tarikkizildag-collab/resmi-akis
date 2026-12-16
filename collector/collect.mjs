@@ -4,7 +4,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { FETCHERS } from './fetchers.mjs';
+import { FETCHERS, isGenericTitle, enrichPage } from './fetchers.mjs';
 import { errMsg } from './http.mjs';
 import { hash, makeMatcher, istanbulDay, pool } from './util.mjs';
 import { sendNotifications } from './notify.mjs';
@@ -63,6 +63,7 @@ const results = await pool(sources, 10, async (src) => {
   }
 });
 
+let enrichBudget = 25;
 const fresh = [];
 const trends = { ...(latest.trends || {}) };
 for (const { src, sstate, r, err, ms } of results) {
@@ -97,6 +98,13 @@ for (const { src, sstate, r, err, ms } of results) {
   }
   // Çok eski tarihli öğeleri akışa sokma
   newOnes = newOnes.filter((i) => !i.t || now - i.t < keepMs);
+  // "BASIN AÇIKLAMASI" gibi genel başlıkları sayfanın kendisinden zenginleştir (kaynak başına en çok 5, toplamda 25)
+  if (src.type === 'linkwatch' && src.enrich !== false) {
+    for (const i of newOnes.filter((x) => isGenericTitle(x.title)).slice(0, 5)) {
+      if (enrichBudget-- <= 0) break;
+      try { const e = await enrichPage(i.url, i.title); if (e) { i.title = e.title; if (e.summary && !i.summary) i.summary = e.summary; } } catch { /* başlık olduğu gibi kalır */ }
+    }
+  }
   sstate.seen = [...new Set([...items.map((i) => i.key), ...sstate.seen])].slice(0, Math.max(settings.linkwatch?.maxSeenPerSource ?? 800, items.length + 200));
   if (!items.length && src.type === 'linkwatch') note = note || 'Sayfada uygun bağlantı bulunamadı (seçici ayarı gerekebilir)';
   Object.assign(h, { ok: true, err: null, fails: 0, lastOk: now.toISOString(), n: items.length, new: newOnes.length, note: note || null });

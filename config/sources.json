@@ -92,7 +92,27 @@
       "type": "linkwatch",
       "url": "https://www.dmm.gov.tr/",
       "cat": "devlet",
-      "pri": 1
+      "pri": 1,
+      "enabled": false,
+      "note": "GitHub sunucularından açılmıyor; yerine Google Haberler üzerinden aynı sitenin duyuruları izleniyor."
+    },
+    {
+      "id": "msb-gn",
+      "name": "Millî Savunma Bakanlığı",
+      "type": "gnews",
+      "url": "https://news.google.com/rss/search?q=site:msb.gov.tr+when:3d&hl=tr&gl=TR&ceid=TR:tr",
+      "cat": "yargi",
+      "pri": 1,
+      "note": "msb.gov.tr yurt dışından açılmadığı için Google Haberler'in dizinlediği MSB sayfaları"
+    },
+    {
+      "id": "dmm-gn",
+      "name": "Dezenformasyonla Mücadele Merkezi",
+      "type": "gnews",
+      "url": "https://news.google.com/rss/search?q=site:dmm.gov.tr+when:3d&hl=tr&gl=TR&ceid=TR:tr",
+      "cat": "devlet",
+      "pri": 1,
+      "note": "dmm.gov.tr yurt dışından açılmadığı için Google Haberler'in dizinlediği DMM sayfaları"
     },
     {
       "id": "resmigazete",
@@ -224,7 +244,8 @@
       "url": "https://www.msb.gov.tr/",
       "cat": "yargi",
       "pri": 1,
-      "note": "Yurt dışı IP'lere kapalı olabilir; Türkiye'deki bir bilgisayardan toplayıcı çalıştırılırsa açılır."
+      "note": "GitHub sunucularından açılmıyor; yerine Google Haberler üzerinden aynı sitenin duyuruları izleniyor.",
+      "enabled": false
     },
     {
       "id": "mfa-aciklama",
@@ -705,7 +726,8 @@
       "type": "linkwatch",
       "url": "https://www.ibb.istanbul/",
       "cat": "yerel",
-      "pri": 0
+      "pri": 0,
+      "group": "belediye"
     },
     {
       "id": "abb",
@@ -713,7 +735,8 @@
       "type": "linkwatch",
       "url": "https://www.ankara.bel.tr/",
       "cat": "yerel",
-      "pri": 0
+      "pri": 0,
+      "group": "belediye"
     },
     {
       "id": "izbb",
@@ -721,7 +744,251 @@
       "type": "linkwatch",
       "url": "https://www.izmir.bel.tr/",
       "cat": "yerel",
-      "pri": 0
+      "pri": 0,
+      "group": "belediye"
+    },
+    {
+      "id": "bb-adana",
+      "name": "Adana Büyükşehir Bel.",
+      "type": "linkwatch",
+      "url": "https://www.adana.bel.tr/",
+      "cat": "yerel",
+      "pri": 0,
+      "group": "belediye"
+    },
+    {
+      "id": "bb-antalya",
+      "name": "Antalya Büyükşehir Bel.",
+      "type": "linkwatch",
+      "url": "https://www.antalya.bel.tr/",
+      "cat": "yerel",
+      "pri": 0,
+      "group": "belediye"
+    },
+    {
+      "id": "bb-aydin",
+      "name": "Aydın Büyükşehir Bel.",
+      "type": "linkwatch",
+      "url": "https://www.aydin.bel.tr/",
+      "cat": "yerel",
+      "pri": 0,
+      "group": "belediye"
+    },
+    {
+      "id": "bb-balikesir",
+      "name": "Balıkesir Büyükşehir Bel.",
+      "type": "linkwatch",
+      "url": "https://www.balikesir.bel.tr/",
+      "cat": "yerel",
+      "pri": 0,
+      "group": "belediye"
+    },
+    {
+      "id": "bb-bursa",
+      "name": "Bursa Büyükşehir Bel.",
+      "type": "linkwatch",
+      "url": "https://www.bursa.bel.tr/",
+      "cat": "yerel",
+      "pri": 0,
+      "group": "belediye"
+    },
+    {
+      "id": "bb-denizli",
+      "name": "Denizli Büyükşehir Bel.",
+      "type": "linkwatch",
+      "url": "https://www.denizli.bel.tr/",
+      "cat": "yerel",
+      "pri": 0,
+      "group": "belediye"
+    },
+    {
+      "id": "bb-diyarbakir",
+      "name": "Diyarbakır Büyükşehir Bel.",
+      "type": "linkwatch",
+      "url": "https://www.diyarbakir.bel.tr/",
+      "cat": "yerel",
+      "pri": 0,
+      "group": "belediye"
+    },
+    {
+      "id": "bb-erzurum",
+      "name": "Erzurum Büyükşehir Bel.",
+      "type": "linkwatch",
+      "url": "https://www.erzurum.bel.tr/",
+      "cat": "yerel",
+      "pri": 0,
+      "group": "belediye"
+    },
+    {
+      "id": "bb-eskisehir",
+      "name": "Eskişehir Büyükşehir Bel.",
+      "type": "linkwatch",
+      "url": "https://www.eskisehir.bel.tr/",
+      "cat": "yerel",
+      "pri": 0,
+      "group": "belediye"
+    },
+    {
+      "id": "bb-gaziantep",
+      "name": "Gaziantep Büyükşehir Bel.",
+      "type": "linkwatch",
+      "url": "https://www.gaziantep.bel.tr/",
+      "cat": "yerel",
+      "pri": 0,
+      "group": "belediye"
+    },
+    {
+      "id": "bb-hatay",
+      "name": "Hatay Büyükşehir Bel.",
+      "type": "linkwatch",
+      "url": "https://www.hatay.bel.tr/",
+      "cat": "yerel",
+      "pri": 0,
+      "group": "belediye"
+    },
+    {
+      "id": "bb-kahramanmaras",
+      "name": "Kahramanmaraş Büyükşehir Bel.",
+      "type": "linkwatch",
+      "url": "https://www.kahramanmaras.bel.tr/",
+      "cat": "yerel",
+      "pri": 0,
+      "group": "belediye"
+    },
+    {
+      "id": "bb-kayseri",
+      "name": "Kayseri Büyükşehir Bel.",
+      "type": "linkwatch",
+      "url": "https://www.kayseri.bel.tr/",
+      "cat": "yerel",
+      "pri": 0,
+      "group": "belediye"
+    },
+    {
+      "id": "bb-kocaeli",
+      "name": "Kocaeli Büyükşehir Bel.",
+      "type": "linkwatch",
+      "url": "https://www.kocaeli.bel.tr/",
+      "cat": "yerel",
+      "pri": 0,
+      "group": "belediye"
+    },
+    {
+      "id": "bb-konya",
+      "name": "Konya Büyükşehir Bel.",
+      "type": "linkwatch",
+      "url": "https://www.konya.bel.tr/",
+      "cat": "yerel",
+      "pri": 0,
+      "group": "belediye"
+    },
+    {
+      "id": "bb-malatya",
+      "name": "Malatya Büyükşehir Bel.",
+      "type": "linkwatch",
+      "url": "https://www.malatya.bel.tr/",
+      "cat": "yerel",
+      "pri": 0,
+      "group": "belediye"
+    },
+    {
+      "id": "bb-manisa",
+      "name": "Manisa Büyükşehir Bel.",
+      "type": "linkwatch",
+      "url": "https://www.manisa.bel.tr/",
+      "cat": "yerel",
+      "pri": 0,
+      "group": "belediye"
+    },
+    {
+      "id": "bb-mardin",
+      "name": "Mardin Büyükşehir Bel.",
+      "type": "linkwatch",
+      "url": "https://www.mardin.bel.tr/",
+      "cat": "yerel",
+      "pri": 0,
+      "group": "belediye"
+    },
+    {
+      "id": "bb-mersin",
+      "name": "Mersin Büyükşehir Bel.",
+      "type": "linkwatch",
+      "url": "https://www.mersin.bel.tr/",
+      "cat": "yerel",
+      "pri": 0,
+      "group": "belediye"
+    },
+    {
+      "id": "bb-mugla",
+      "name": "Muğla Büyükşehir Bel.",
+      "type": "linkwatch",
+      "url": "https://www.mugla.bel.tr/",
+      "cat": "yerel",
+      "pri": 0,
+      "group": "belediye"
+    },
+    {
+      "id": "bb-ordu",
+      "name": "Ordu Büyükşehir Bel.",
+      "type": "linkwatch",
+      "url": "https://www.ordu.bel.tr/",
+      "cat": "yerel",
+      "pri": 0,
+      "group": "belediye"
+    },
+    {
+      "id": "bb-sakarya",
+      "name": "Sakarya Büyükşehir Bel.",
+      "type": "linkwatch",
+      "url": "https://www.sakarya.bel.tr/",
+      "cat": "yerel",
+      "pri": 0,
+      "group": "belediye"
+    },
+    {
+      "id": "bb-samsun",
+      "name": "Samsun Büyükşehir Bel.",
+      "type": "linkwatch",
+      "url": "https://www.samsun.bel.tr/",
+      "cat": "yerel",
+      "pri": 0,
+      "group": "belediye"
+    },
+    {
+      "id": "bb-sanliurfa",
+      "name": "Şanlıurfa Büyükşehir Bel.",
+      "type": "linkwatch",
+      "url": "https://www.sanliurfa.bel.tr/",
+      "cat": "yerel",
+      "pri": 0,
+      "group": "belediye"
+    },
+    {
+      "id": "bb-tekirdag",
+      "name": "Tekirdağ Büyükşehir Bel.",
+      "type": "linkwatch",
+      "url": "https://www.tekirdag.bel.tr/",
+      "cat": "yerel",
+      "pri": 0,
+      "group": "belediye"
+    },
+    {
+      "id": "bb-trabzon",
+      "name": "Trabzon Büyükşehir Bel.",
+      "type": "linkwatch",
+      "url": "https://www.trabzon.bel.tr/",
+      "cat": "yerel",
+      "pri": 0,
+      "group": "belediye"
+    },
+    {
+      "id": "bb-van",
+      "name": "Van Büyükşehir Bel.",
+      "type": "linkwatch",
+      "url": "https://www.van.bel.tr/",
+      "cat": "yerel",
+      "pri": 0,
+      "group": "belediye"
     },
     {
       "id": "egm",
