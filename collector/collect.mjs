@@ -52,16 +52,30 @@ const BOOSTABLE = new Set(['gnews', 'rss', 'linkwatch', 'kap', 'resmigazete', 'y
 const sources = cfg.sources.filter((s) => s.enabled !== false && FETCHERS[s.type] && (!ONLY || ONLY.includes(s.id)));
 console.log(`▶ ${sources.length} kaynak taranıyor (${DRY ? 'deneme' : 'canlı'})…`);
 
-const results = await pool(sources, 10, async (src) => {
+async function runOne(src) {
   const sstate = (state.sources[src.id] ??= { seen: [], baselined: false });
   const t0 = Date.now();
   try {
     const r = await FETCHERS[src.type](src, { settings, sstate, now, accounts });
     return { src, sstate, r, ms: Date.now() - t0 };
   } catch (e) {
-    return { src, sstate, err: errMsg(e), ms: Date.now() - t0 };
+    return { src, sstate, err: errMsg(e), ms: Date.now() - t0, status: e.status };
   }
-});
+}
+// Google Haberler aramaları: aynı IP'den art arda çok sorgu 503 ile sınırlanıyor. Bu yüzden sırayla, aralıklı
+// ve dönüşümlü sorulur: ajanslar her turda, diğerleri (belediye, MSB, DMM) üç turda bir; 503 gelirse 20 dk ara verilir.
+const isGN = (s) => s.type === 'gnews';
+const turn = (state.runs || 0) + 1;
+const gnDue = sources.filter(isGN).filter((s, k) => { const every = s.every ?? (s.group === 'ajans' ? 1 : 3); return (turn + k) % every === 0; });
+const results = await pool(sources.filter((s) => !isGN(s)), 10, runOne);
+state.gnBlockedUntil ||= 0;
+if (Date.now() < state.gnBlockedUntil) console.log(`  … Google Haberler ${Math.ceil((state.gnBlockedUntil - Date.now()) / 60000)} dk dinlendiriliyor`);
+else for (const [k, src] of gnDue.entries()) {
+  if (k) await new Promise((r) => setTimeout(r, 2500));
+  const res = await runOne(src);
+  results.push(res);
+  if (res.status === 503 || res.status === 429) { state.gnBlockedUntil = Date.now() + 20 * 60e3; console.log('  ! Google Haberler sınırladı; 20 dk ara'); break; }
+}
 
 let enrichBudget = 25;
 const fresh = [];

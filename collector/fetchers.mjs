@@ -91,7 +91,7 @@ export async function rss(src) {
 // Kendi RSS'i olmayan ajanslar (Reuters, İHA, AFP) için. Başlıktaki " - Yayıncı" eki atılır,
 // aynı başlığın farklı sitelerdeki kopyaları tekilleştirilir; sourceInclude ile yayıncı süzülebilir.
 export async function gnews(src) {
-  const { text } = await fetchText(src.url);
+  const { text } = await fetchText(src.url, { tries: 1 }); // Google sık istekte 503 verir; tekrar denemek durumu kötüleştirir
   const $ = cheerio.load(text, { xmlMode: true });
   const srcInc = src.sourceInclude ? new RegExp(src.sourceInclude, 'i') : null;
   const titleInc = src.include ? new RegExp(src.include, 'i') : null;

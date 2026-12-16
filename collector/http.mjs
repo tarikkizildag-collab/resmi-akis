@@ -81,7 +81,7 @@ export async function fetchRaw(url, { timeout = 40000, headers = {}, method = 'G
 
 export async function fetchText(url, opts = {}) {
   let lastErr;
-  for (let attempt = 0; attempt < 3; attempt++) {
+  for (let attempt = 0; attempt < (opts.tries ?? 3); attempt++) {
     try {
       const r = await fetchRaw(url, opts);
       const buf = Buffer.from(await r.arrayBuffer());
