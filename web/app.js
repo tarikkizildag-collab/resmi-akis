@@ -842,7 +842,11 @@
         kind = det.kind; paint();
         $('#asDet').innerHTML = `Algılanan tür: <b>${esc(KINDS.find((k) => k.id === det.kind).name)}</b>${det.x ? ` · @${esc(det.x)}` : ''}`;
         if (!$('#asName').dataset.touched) {
-          $('#asName').value = det.x ? '@' + det.x : det.url ? new URL(det.url).hostname.replace(/^www\./, '') : '';
+          const du = det.url ? new URL(det.url) : null, seg = du ? du.pathname.split('/').filter(Boolean) : [];
+          $('#asName').value = det.x ? '@' + det.x
+            : det.kind === 'telegram' && seg[0] ? 'Telegram · ' + seg[0]
+            : det.kind === 'youtube' && seg[0] ? 'YouTube · ' + decodeURIComponent(seg[seg[0] === 'channel' || seg[0] === 'c' ? 1 : 0] || '').replace(/^@/, '')
+            : du ? du.hostname.replace(/^www\./, '') : '';
           if (/\.gov\.tr$|\.bel\.tr$/.test($('#asName').value)) $('#asCat').value = /\.bel\.tr$|^[a-z]+\.gov\.tr$/.test($('#asName').value) ? 'yerel' : 'devlet';
         }
       } else $('#asDet').textContent = 'Türü yapıştırdığınız adresten tanırım.';
@@ -1105,7 +1109,7 @@
     const id = location.hash.slice(1);
     if (id.startsWith('ekran=')) importView(id);
     else if (id === 'kaynaklar') go('sources');
-    else if (allViews().some((v) => v.id === id) && id !== S.view) go('feed', id);
+    else if (allViews().some((v) => v.id === id) && (id !== S.view || S.page !== 'feed' || S.colmode)) go('feed', id);
   });
 
   // ------------------------------------------------------------ başlat

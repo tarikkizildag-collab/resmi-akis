@@ -92,7 +92,8 @@ export async function gnews(src) {
     const publisher = clean($e.children('source').first().text());
     if (srcInc && !srcInc.test(publisher)) return;
     let title = htmlToText($e.children('title').first().text());
-    if (publisher && title.endsWith(' - ' + publisher)) title = title.slice(0, -(publisher.length + 3)).trim();
+    const pubRe = publisher ? new RegExp(`\\s*[-–—|·]?\\s*${publisher.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*$`, 'i') : null;
+    if (pubRe && pubRe.test(title)) title = title.replace(pubRe, '').trim();
     else if (!publisher && src.stripSuffix !== false) title = title.replace(/\s+-\s+[^-]{2,40}$/, '').trim();
     if (!title || (titleInc && !titleInc.test(title))) return;
     const k = norm(title).slice(0, 90);
