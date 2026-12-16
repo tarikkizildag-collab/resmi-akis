@@ -23,7 +23,7 @@
     cfg: { categories: [], sources: [], team: [], accounts: [], keepHours: 72 },
     items: [], byId: new Map(), arch: [], trends: {}, health: {}, generated: null,
     view: LS.get('view', 'all'), page: 'feed', range: LS.get('range', '72'), from: null, to: null,
-    minPri: LS.get('minPri', 0), unreadOnly: false, showLow: LS.get('showLow', false), q: '',
+    minPri: LS.get('minPri', 0), unreadOnly: false, showLow: LS.get('showLow', false), groupKap: LS.get('groupKap', true), openGrp: new Set(), q: '',
     read: new Set(LS.get('read', [])), done: new Set(LS.get('done', [])),
     custom: LS.get('views', []), muted: new Set(LS.get('muted', [])),
     colmode: LS.get('colmode', false), colViews: LS.get('colViews', null),
@@ -254,12 +254,49 @@
       </div>
     </li>`;
   }
-  function listHTML(list) {
-    let last = '', out = '';
+  // KAP kümeleri: aynı günün KAP bildirimleri tek kartta toplanır; kart, o günün en son KAP bildiriminin yerinde durur
+  // (yeni KAP geldikçe küme yukarı çıkar, içinde en yenisi en üstte). Acil KAP kümeye girmez, tek başına görünür.
+  const isKap = (it) => it.s === 'kap' || SRC[it.s]?.type === 'kap';
+  function entries(list) {
+    const plain = () => list.map((it) => ({ it }));
+    if (!S.groupKap || S.q) return plain();
+    const kapN = list.reduce((n, i) => n + (isKap(i) ? 1 : 0), 0);
+    if (kapN < 3 || kapN / list.length > 0.85) return plain(); // KAP masası gibi neredeyse tamamı KAP olan ekranlarda kümeleme yok
+    const out = [], groups = new Map();
     for (const it of list) {
-      const d = dayLabel(it.ts);
+      if (isKap(it) && it.p < 2) {
+        const key = 'kap|' + dayLabel(it.ts);
+        let g = groups.get(key);
+        if (!g) { g = { key, items: [] }; groups.set(key, g); out.push({ grp: g }); }
+        g.items.push(it);
+      } else out.push({ it });
+    }
+    return out.map((e) => (e.grp && e.grp.items.length === 1 ? { it: e.grp.items[0] } : e));
+  }
+  const entryTs = (e) => (e.it || e.grp.items[0]).ts;
+  const entryCount = (e) => (e.it ? 1 : e.grp.items.length);
+  function grpHTML(g) {
+    const open = S.openGrp.has(g.key), n = g.items.length;
+    const imp = g.items.filter((i) => i.p === 1).length, unread = g.items.filter((i) => !S.read.has(i.id)).length;
+    const fresh = g.items.some((i) => S.fresh.has(i.id) && !S.read.has(i.id));
+    const c = CAT[g.items[0].c] || {};
+    const shown = open ? g.items : g.items.slice(0, 3);
+    return `<li class="grp ${open ? 'open' : ''}" data-grp="${esc(g.key)}" style="--cc:${esc(c.color || '#888')}">
+      <div class="grphead"><div class="av" aria-hidden="true">K</div>
+        <div class="gt"><b>KAP bildirimleri</b>${fresh ? ' <span class="flag new">YENİ</span>' : ''}
+          <span class="gmeta">${n} bildirim${imp ? ` · <span class="amb">${imp} önemli</span>` : ''}${unread ? ` · ${unread} okunmamış` : ''} · ${fmtTime(g.items[n - 1].ts)}–${fmtTime(g.items[0].ts)}</span></div>
+        ${unread ? '<button type="button" class="btn ghost sm" data-act="grpread">Okundu say</button>' : ''}
+        <button type="button" class="btn ghost sm" data-act="grp">${open ? 'Daralt' : `Tümü (${n})`}</button></div>
+      <ol class="grpl">${shown.map(itemHTML).join('')}</ol>
+      ${!open && n > 3 ? `<button type="button" class="grpmore" data-act="grp">+${n - 3} KAP bildirimi daha</button>` : ''}
+    </li>`;
+  }
+  function listHTML(ents) {
+    let last = '', out = '';
+    for (const e of ents) {
+      const d = dayLabel(entryTs(e));
       if (d !== last) { out += `<li class="day">${esc(d)}</li>`; last = d; }
-      out += itemHTML(it);
+      out += e.it ? itemHTML(e.it) : grpHTML(e.grp);
     }
     return out;
   }
@@ -290,20 +327,60 @@
   function renderFeed() {
     const v = viewById(S.view);
     const list = filtered(v);
-    const shown = list.slice(0, S.limit);
+    const ents = entries(list);
+    const shownE = ents.slice(0, S.limit);
+    const restN = ents.slice(S.limit).reduce((n, e) => n + entryCount(e), 0);
     const p2 = list.filter((i) => i.p === 2).length, p1 = list.filter((i) => i.p === 1).length;
     $('#vTitle').textContent = v.name;
     $('#vSub').innerHTML = `<b>${list.length.toLocaleString('tr-TR')}</b> bildirim${p2 ? ` · <span class="r">${p2} acil</span>` : ''}${p1 ? ` · ${p1} önemli` : ''}${S.q ? ` · “${esc(S.q)}” araması` : ''}`;
     $('#vTools').innerHTML = `<button class="btn ghost sm" data-act="markall">Tümünü okundu say</button>${v.builtin ? '' : `<button class="btn ghost sm" data-act="editview" data-view="${esc(v.id)}">Ekranı düzenle</button>`}`;
-    $('#feed').innerHTML = shown.length ? listHTML(shown) + (list.length > shown.length ? `<li style="list-style:none"><button class="btn ghost more" data-act="more">${(list.length - shown.length).toLocaleString('tr-TR')} bildirim daha</button></li>` : '')
-      : `<li class="empty"><b>Bu filtrelerle bildirim yok</b>${S.q ? 'Aramayı sadeleştirin ya da zaman aralığını genişletin.' : 'Yeni bildirimler toplayıcı çalıştıkça buraya kendiliğinden düşer.'}</li>`;
+    $('#feed').innerHTML = shownE.length ? listHTML(shownE) + (restN ? `<li style="list-style:none"><button class="btn ghost more" data-act="more">${restN.toLocaleString('tr-TR')} bildirim daha</button></li>` : endHTML())
+      : `<li class="empty"><b>Bu filtrelerle bildirim yok</b>${S.q ? 'Aramayı sadeleştirin ya da zaman aralığını genişletin.' : 'Yeni bildirimler toplayıcı çalıştıkça buraya kendiliğinden düşer.'}</li>${endHTML()}`;
+    // Aşağı kaydırdıkça sonraki kayıtlar kendiliğinden yüklenir.
+    const more = $('#feed .more');
+    if (more && 'IntersectionObserver' in window) {
+      const io = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { io.disconnect(); S.limit += 200; renderFeed(); } }, { root: $('#feedView'), rootMargin: '600px' });
+      io.observe(more);
+    }
+  }
+  // Liste sonu: neyin gizli olduğunu söyler, eski kayıtlara (arşiv) tek tıkla götürür.
+  function hiddenBy() {
+    const h = [];
+    if (S.range !== 'custom' && +S.range < 72) h.push(`zaman: son ${S.range} saat`);
+    if (S.minPri > 0) h.push(`öncelik: ${PRI[S.minPri].toLowerCase()}`);
+    if (S.stFilter) h.push('durum filtresi');
+    if (S.unreadOnly) h.push('yalnızca okunmamış');
+    if (S.q) h.push('arama');
+    if (S.muted.size) h.push(`${S.muted.size} kaynak susturulmuş`);
+    return h;
+  }
+  function endHTML() {
+    const h = hiddenBy();
+    const custom = S.range === 'custom';
+    return `<li class="feedend"><div>${custom ? 'Seçili aralığın sonu.' : 'Son 3 günün sonu. Daha eski kayıtlar arşivde.'}</div>
+      ${h.length ? `<div class="hint">Gizleyen filtreler: ${esc(h.join(' · '))}</div>` : ''}
+      <div class="row">${custom ? '' : '<button class="btn ghost sm" data-act="older" data-d="7">Son 7 günü göster</button><button class="btn ghost sm" data-act="older" data-d="30">Son 30 gün</button>'}${h.length ? '<button class="btn ghost sm" data-act="clearfilters">Filtreleri temizle</button>' : ''}</div></li>`;
+  }
+  async function showOlder(days) {
+    S.range = 'custom'; S.from = new Date(Date.now() - days * 864e5); S.to = new Date(); S.limit = 150;
+    $('#from').value = toLocalInput(S.from); $('#to').value = toLocalInput(S.to);
+    syncControls(); renderMain();
+    await loadArchive(); renderMain();
+  }
+  function clearFilters() {
+    if (S.range !== 'custom') { S.range = '72'; LS.set('range', '72'); }
+    S.minPri = 0; S.stFilter = ''; S.unreadOnly = false; S.q = ''; S.limit = 150;
+    const q = $('#q'); if (q) q.value = '';
+    $('#stFilter').value = '';
+    LS.set('minPri', 0);
+    syncControls(); renderMain();
   }
   function renderColumns() {
     const ids = (S.colViews?.length ? S.colViews : ['hot', 'cat-devlet', 'cat-ekonomi', 'cat-borsa', 'cat-spor', 'cat-afet']).filter((id) => allViews().some((v) => v.id === id));
     $('#columns').innerHTML = ids.map((id) => {
       const v = viewById(id);
       const list = filtered(v).slice(0, 80);
-      return `<section class="col"><div class="colhead"><i style="background:${esc(v.color || 'var(--ink)')}"></i>${esc(v.name)}<span class="n">${list.length}</span></div><ol class="feed">${listHTML(list) || '<li class="empty">Bildirim yok</li>'}</ol></section>`;
+      return `<section class="col"><div class="colhead"><i style="background:${esc(v.color || 'var(--ink)')}"></i>${esc(v.name)}<span class="n">${list.length}</span></div><ol class="feed">${listHTML(entries(list)) || '<li class="empty">Bildirim yok</li>'}</ol></section>`;
     }).join('');
   }
 
@@ -435,6 +512,7 @@
     $$('#priSeg button').forEach((b) => b.classList.toggle('on', +b.dataset.p === S.minPri));
     $('#customRange').hidden = S.range !== 'custom';
     $('#showLow').checked = S.showLow;
+    $('#grpKap').checked = S.groupKap;
     $('#btnCols').classList.toggle('on', S.colmode && S.page === 'feed');
     $('#feedView').hidden = !(S.page === 'feed' && !S.colmode);
     $('#colsView').hidden = !(S.page === 'feed' && S.colmode);
@@ -610,6 +688,14 @@
     const act = b.dataset.act;
     if (act === 'open' && it) return markRead(it.id);
     if (act === 'more') { S.limit += 200; return renderFeed(); }
+    if (act === 'grp' || act === 'grpread') {
+      const key = b.closest('[data-grp]')?.dataset.grp; if (!key) return;
+      if (act === 'grp') { S.openGrp.has(key) ? S.openGrp.delete(key) : S.openGrp.add(key); }
+      else { (entries(S.items).find((e) => e.grp?.key === key)?.grp.items || []).forEach((i) => S.read.add(i.id)); LS.set('read', [...S.read].slice(-3000)); updateTitle(); }
+      return renderMain();
+    }
+    if (act === 'older') return showOlder(+b.dataset.d || 7);
+    if (act === 'clearfilters') return clearFilters();
     if (act === 'markall') { filtered(viewById(S.view)).forEach((i) => S.read.add(i.id)); LS.set('read', [...S.read].slice(-3000)); renderFeed(); return updateTitle(); }
     if (act === 'editview') return editView(b.dataset.view);
     if (!it) return;
@@ -964,6 +1050,7 @@
     if (S.stFilter && S.stFilter !== 'unread' && (!S.masa || !S.me)) { e.target.value = ''; S.stFilter = ''; return teamDialog(); }
     renderMain();
   });
+  $('#grpKap').addEventListener('change', (e) => { S.groupKap = e.target.checked; LS.set('groupKap', S.groupKap); S.limit = 150; renderMain(); });
   $('#showLow').addEventListener('change', (e) => { S.showLow = e.target.checked; LS.set('showLow', S.showLow); renderAll(); });
   let qT;
   $('#q').addEventListener('input', (e) => { clearTimeout(qT); qT = setTimeout(() => { S.q = e.target.value.trim(); S.limit = 150; if (S.page !== 'feed') go('feed'); else renderMain(); }, 160); });

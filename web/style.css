@@ -316,3 +316,23 @@ h1,h2,h3,.brand,.time,.num{font-family:"Schibsted Grotesk",Inter,system-ui,sans-
 @media (hover:none){.sts{border-right:0}}
 .codebox{font:600 15px/1.4 ui-monospace,Menlo,monospace;padding:12px 14px;border-radius:10px;background:var(--surface);border:1px dashed var(--rule2);word-break:break-all;user-select:all}
 .stats{display:flex;flex-wrap:wrap;gap:6px}
+
+/* KAP kümesi */
+.grp{list-style:none;border-left:3px solid color-mix(in srgb,var(--cc) 70%,transparent);border-bottom:1px solid var(--rule);background:color-mix(in srgb,var(--cc) 4%,var(--bg))}
+.grphead{display:flex;align-items:center;gap:12px;padding:12px 24px 10px 21px}
+.grphead .gt{flex:1;min-width:0}
+.grphead b{font:700 14.5px/1.3 "Schibsted Grotesk",sans-serif}
+.gmeta{display:block;font-size:12.5px;color:var(--muted);margin-top:2px}
+.gmeta .amb{color:var(--amber);font-weight:600}
+.grpl{list-style:none;margin:0;padding:0}
+.grpl .it{border-left:0;padding-left:24px;border-bottom-style:dashed}
+.grpl .it .av{transform:scale(.8)}
+.grpmore{display:block;width:100%;padding:10px 24px;border:0;background:none;color:var(--ink2);font:600 13px/1.2 Inter,sans-serif;cursor:pointer;text-align:left;padding-left:94px}
+.grpmore:hover{background:var(--hover);color:var(--ink)}
+.col .grphead{padding:10px 12px}.col .grphead .av{display:none}.col .grpmore{padding-left:12px}
+/* liste sonu */
+.feedend{list-style:none;display:grid;justify-items:center;gap:10px;padding:26px 24px 48px;color:var(--ink2);font-size:13.5px;text-align:center}
+.feedend .row{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+.grp:not(.open) .grpl .it{padding-top:8px;padding-bottom:8px}
+.grp:not(.open) .grpl .it .sum,.grp:not(.open) .grpl .it .meta .tag{display:none}
+.grp:not(.open) .grpl .it .ttl{font-size:14px}
