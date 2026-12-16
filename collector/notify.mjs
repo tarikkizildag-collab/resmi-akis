@@ -62,3 +62,33 @@ export async function sendNotifications(items, { settings, sources }) {
     if (pick.length) console.log(`  ✉ ntfy: ${pick.length} öğe`);
   }
 }
+
+// Vardiya devir özeti: 00:00, 08:00 ve 16:00'dan (İstanbul) sonraki ilk turda, biten vardiyanın özeti Telegram'a gider.
+export function shiftSlot(d = new Date()) {
+  const ist = new Date(d.getTime() + 3 * 3600e3);
+  const h = ist.getUTCHours(), startH = h >= 16 ? 16 : h >= 8 ? 8 : 0;
+  ist.setUTCHours(startH, 0, 0, 0);
+  return { id: `${ist.toISOString().slice(0, 10)}-${startH}`, start: new Date(ist.getTime() - 3 * 3600e3), startH };
+}
+export async function sendShiftDigest(items, { settings, sources }) {
+  const token = process.env.TELEGRAM_BOT_TOKEN, chat = process.env[settings.notify?.digest?.chatSecret || 'TELEGRAM_CHAT_ID'];
+  if (!token || !chat || settings.notify?.digest?.enabled === false) return false;
+  const name = Object.fromEntries(sources.map((s) => [s.id, s.name]));
+  const type = Object.fromEntries(sources.map((s) => [s.id, s.type]));
+  const cur = shiftSlot(), end = cur.start, start = new Date(end.getTime() - 8 * 3600e3);
+  const inWin = items.filter((i) => { const t = new Date(i.ts); return t >= start && t < end && !i.low; });
+  const acil = inWin.filter((i) => i.p === 2);
+  const imp = inWin.filter((i) => i.p === 1 && type[i.s] !== 'kap' && i.c !== 'trend');
+  const kapImp = inWin.filter((i) => type[i.s] === 'kap' && i.p >= 1).length;
+  const xt = inWin.filter((i) => type[i.s] === 'xtrends').slice(0, 6).map((i) => i.title.replace(/^X gündemine hızlı giriş:\s*/i, '').replace(/\s*\(\d+\. sıra\)$/, ''));
+  const line = (i) => `${ICON[i.p]} ${hhmm(i.ts)} <b>${esc(name[i.s] || i.s)}</b>: <a href="${esc(i.url)}">${esc(i.title.slice(0, 160))}</a>`;
+  const repo = process.env.GITHUB_REPOSITORY || '';
+  const panel = repo ? `https://${repo.split('/')[0]}.github.io/${repo.split('/')[1]}/#ozet` : '';
+  const L = [`🗂 <b>Vardiya devir özeti</b> · ${hhmm(start.toISOString())}–${hhmm(end.toISOString())}`, `${inWin.length} bildirim · ${acil.length} acil · ${imp.length} önemli${kapImp ? ` · ${kapImp} önemli KAP` : ''}`];
+  if (acil.length) L.push('', '<b>Acil</b>', ...acil.slice(0, 8).map(line));
+  if (imp.length) L.push('', '<b>Önemli</b>', ...imp.slice(0, 10).map(line));
+  if (xt.length) L.push('', `<b>X gündemine girenler:</b> ${esc(xt.join(' · '))}`);
+  if (panel) L.push('', `Ayrıntı: ${panel}`);
+  await tgSend(token, chat, L.join('\n'));
+  return true;
+}

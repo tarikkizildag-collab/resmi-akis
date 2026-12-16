@@ -23,7 +23,7 @@
     cfg: { categories: [], sources: [], team: [], accounts: [], keepHours: 72 },
     items: [], byId: new Map(), arch: [], trends: {}, health: {}, generated: null,
     view: LS.get('view', 'all'), page: 'feed', range: LS.get('range', '72'), from: null, to: null,
-    minPri: LS.get('minPri', 0), unreadOnly: false, showLow: LS.get('showLow', false), groupKap: LS.get('groupKap', true), openGrp: new Set(), q: '',
+    minPri: LS.get('minPri', 0), unreadOnly: false, showLow: LS.get('showLow', false), groupKap: LS.get('groupKap', true), mergeEv: LS.get('mergeEv', true), ev: new Map(), openGrp: new Set(), q: '',
     read: new Set(LS.get('read', [])), done: new Set(LS.get('done', [])),
     custom: LS.get('views', []), muted: new Set(LS.get('muted', [])),
     colmode: LS.get('colmode', false), colViews: LS.get('colViews', null),
@@ -231,6 +231,13 @@
   }
   const fmtK = (n) => n >= 1e6 ? (n / 1e6).toFixed(1).replace('.0', '') + ' Mn' : n >= 1000 ? Math.round(n / 1000) + ' B' : String(n);
 
+  function evOf(it) { const e = S.ev.get(it.id); return e && e.lead.id === it.id ? e : null; }
+  function evBadge(it) { const e = evOf(it); if (!e) return ''; const n = new Set(e.members.map((m) => m.s)).size; return `<span class="flag multi" title="Aynı gelişme ${n} kaynakta">${n} kaynakta</span>`; }
+  function evAlso(it) {
+    const e = evOf(it); if (!e) return '';
+    const others = e.members.filter((m) => m.id !== it.id);
+    return `<div class="also">Ayrıca: ${others.slice(0, 6).map((m) => `<a href="${esc(m.url)}" target="_blank" rel="noopener" title="${esc(m.title)}">${esc(SRC[m.s]?.name || m.s)} <time>${fmtTime(m.ts)}</time></a>`).join('')}${others.length > 6 ? `<span>+${others.length - 6}</span>` : ''}</div>`;
+  }
   function itemHTML(it) {
     const c = CAT[it.c] || {}, s = SRC[it.s] || { name: it.s };
     const label = it.s === 'x-hesaplar' ? (it.title.split(':')[0] || s.name) : s.name;
@@ -242,12 +249,13 @@
       <div class="time">${fmtTime(it.ts)}</div>
       <div class="av" aria-hidden="true">${esc(it.s === 'x-hesaplar' ? '𝕏' : initials(s.name))}</div>
       <div>
-        <div class="meta"><span class="src">${esc(it.s === 'x-hesaplar' ? 'X · ' + label : label)}</span><i class="dot"></i><span class="cat">${esc(c.label || '')}</span>${it.p ? `<span class="flag p${it.p}">${it.p === 2 ? 'ACİL' : 'ÖNEMLİ'}</span>` : ''}${isNew ? '<span class="flag new">YENİ</span>' : ''}${statusBadge(it.id)}${tags}</div>
+        <div class="meta"><span class="src">${esc(it.s === 'x-hesaplar' ? 'X · ' + label : label)}</span><i class="dot"></i><span class="cat">${esc(c.label || '')}</span>${it.p ? `<span class="flag p${it.p}">${it.p === 2 ? 'ACİL' : 'ÖNEMLİ'}</span>` : ''}${isNew ? '<span class="flag new">YENİ</span>' : ''}${evBadge(it)}${statusBadge(it.id)}${tags}</div>
         <a class="ttl" href="${esc(it.url)}" target="_blank" rel="noopener" data-act="open">${esc(it.s === 'x-hesaplar' ? it.title.slice(label.length + 1).trim() || it.title : it.title)}</a>
-        ${it.sum ? `<div class="sum">${esc(it.sum)}</div>` : ''}
+        ${it.sum ? `<div class="sum">${esc(it.sum)}</div>` : ''}${evAlso(it)}
         <div class="acts">
           <span class="sts">${STATUSES.map((x) => `<button type="button" class="sbtn s-${x.id} ${st === x.id ? 'on' : ''}" style="--sc:var(--st-${x.id})" data-act="st" data-st="${x.id}" title="${esc(x.label)}${st === x.id ? ' (kaldırmak için tekrar basın)' : ''}">${esc(x.id === 'alindi' && st !== 'alindi' ? 'Al' : x.label)}</button>`).join('')}</span>
           <button type="button" data-act="copy">Kopyala</button>
+          <button type="button" data-act="draft" title="Başlık, spot ve kaynakla haber iskeleti kopyalar">Taslak</button>
           <button type="button" data-act="assign">Ata</button>
           <button type="button" data-act="share">Paylaş</button>
         </div>
@@ -262,14 +270,22 @@
     { id: 'trend', name: 'Trendler', mono: 'T', test: (it) => it.c === 'trend' || ['gtrends', 'xtrends', 'wiki'].includes(SRC[it.s]?.type) },
     { id: 'ajans', name: 'Ajans son dakika', mono: 'A', test: (it) => it.c === 'ajans' || SRC[it.s]?.group === 'ajans' },
   ];
-  function entries(list) {
+  function entries(list0) {
+    S.ev = S.mergeEv && !S.q ? buildEvents(list0) : new Map();
+    let list = list0;
+    if (S.ev.size) {
+      const seen = new Set();
+      list = list0.filter((i) => { const e = S.ev.get(i.id); if (!e) return true; if (seen.has(e)) return false; seen.add(e); return true; })
+        .map((i) => S.ev.get(i.id)?.lead || i)
+        .sort((a, b) => (S.ev.get(b.id)?.ts || b.ts).localeCompare(S.ev.get(a.id)?.ts || a.ts));
+    }
     const plain = () => list.map((it) => ({ it }));
     if (!S.groupKap || S.q || !list.length) return plain();
-    const active = GROUPS.filter((G) => { const n = list.reduce((k, i) => k + (G.test(i) ? 1 : 0), 0); return n >= 3 && n / list.length <= 0.85; });
+    const active = GROUPS.filter((G) => { const n = list0.reduce((k, i) => k + (G.test(i) ? 1 : 0), 0); return n >= 3 && n / list0.length <= 0.85; });
     if (!active.length) return plain();
     const out = [], groups = new Map();
     for (const it of list) {
-      const G = it.p < 2 && active.find((g) => g.test(it));
+      const G = it.p < 2 && !S.ev.has(it.id) && active.find((g) => g.test(it));
       if (G) {
         const key = G.id + '|' + dayLabel(it.ts);
         let g = groups.get(key);
@@ -279,7 +295,45 @@
     }
     return out.map((e) => (e.grp && e.grp.items.length === 1 ? { it: e.grp.items[0] } : e));
   }
-  const entryTs = (e) => (e.it || e.grp.items[0]).ts;
+  // Aynı olay: farklı kaynaklarda benzer başlıklı kayıtlar (8 saat içinde) tek kartta toplanır.
+  // Kart en güçlü kaynağı (önce öncelik, sonra resmî kaynak, sonra en erken) öne çıkarır; diğerleri "Ayrıca" satırında.
+  const STOP = new Set('ve ile bir icin olan olarak gibi daha kadar sonra once uzere yapti yapildi etti edildi dedi oldu olmus bunu buna sizin bizim tum ilgili hakkinda iliskin yonelik ancak ayrica karar aciklama acikladi aciklamasi duyuru haber haberi son dakika bugun yarin ocak subat mart nisan mayis hazira temmuz agusto eylul ekim kasim aralik pazart sali carsam persem cuma cumart pazar the and for with from that this after over into says said will have has were been more than amid'.split(' '));
+  const stems = (t) => { const w = new Set(); for (const x of norm(t).split(/[^a-z0-9]+/)) { if (x.length >= 4 && !STOP.has(x)) w.add(/^\d+$/.test(x) ? x : x.slice(0, 6)); else if (/^\d{2,}$/.test(x)) w.add(x); } return w; };
+  const evRank = (i) => i.p * 10 + (SRC[i.s]?.group === 'ajans' || i.c === 'ajans' ? 0 : 3) + (i.s === 'x-hesaplar' ? -1 : 0);
+  function buildEvents(list) {
+    const pool = list.filter((i) => !(i.s === 'kap' || SRC[i.s]?.type === 'kap' || i.c === 'trend' || ['gtrends', 'xtrends', 'wiki'].includes(SRC[i.s]?.type)));
+    const W = pool.map((i) => stems(i.title)), idx = new Map(), par = pool.map((_, k) => k);
+    const find = (k) => (par[k] === k ? k : (par[k] = find(par[k])));
+    pool.forEach((_, k) => W[k].forEach((w) => { if (!idx.has(w)) idx.set(w, []); idx.get(w).push(k); }));
+    pool.forEach((a, k) => {
+      if (W[k].size < 3) return;
+      const cnt = new Map();
+      W[k].forEach((w) => { const l = idx.get(w); if (l.length > 40) return; l.forEach((j) => { if (j > k) cnt.set(j, (cnt.get(j) || 0) + 1); }); });
+      cnt.forEach((c, j) => {
+        const b = pool[j];
+        if (c < 3 || b.s === a.s || W[j].size < 3) return;
+        if (c / Math.min(W[k].size, W[j].size) < 0.5) return;
+        // Kalıp cümleler ("Cumhurbaşkanı … ile bir araya geldi") yanlış birleşmesin: iki başlığın da nadir
+        // kelimeleri (özel adlar gibi) varsa en az birini paylaşmaları gerekir.
+        const rareA = [...W[k]].filter((w) => idx.get(w).length <= 4), rareB = [...W[j]].filter((w) => idx.get(w).length <= 4);
+        if (rareA.length && rareB.length && !rareA.some((w) => W[j].has(w))) return;
+        if (Math.abs(new Date(a.ts) - new Date(b.ts)) > 8 * 3600e3) return;
+        par[find(j)] = find(k);
+      });
+    });
+    const groups = new Map();
+    pool.forEach((it, k) => { const r = find(k); if (!groups.has(r)) groups.set(r, []); groups.get(r).push(it); });
+    const ev = new Map();
+    groups.forEach((m) => {
+      if (m.length < 2) return;
+      const lead = [...m].sort((x, y) => evRank(y) - evRank(x) || x.ts.localeCompare(y.ts))[0];
+      const newest = m.reduce((x, y) => (y.ts > x.ts ? y : x));
+      const e = { lead, members: m.sort((x, y) => x.ts.localeCompare(y.ts)), ts: newest.ts, p: Math.max(...m.map((i) => i.p)) };
+      m.forEach((i) => ev.set(i.id, e));
+    });
+    return ev;
+  }
+  const entryTs = (e) => (e.it ? (S.ev.get(e.it.id)?.ts || e.it.ts) : e.grp.items[0].ts);
   const entryCount = (e) => (e.it ? 1 : e.grp.items.length);
   function grpHTML(g) {
     const open = S.openGrp.has(g.key), n = g.items.length;
@@ -314,6 +368,7 @@
     all: '<svg viewBox="0 0 24 24" width="17" height="17"><path d="M5 6h14M5 12h14M5 18h9" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
     hot: '<svg viewBox="0 0 24 24" width="17" height="17"><path d="M12 3c1 4 5 5 5 10a5 5 0 0 1-10 0c0-2 1-3 2-4 0 2 1 3 2 3 0-3-1-6 1-9z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>',
     user: '<svg viewBox="0 0 24 24" width="17" height="17"><rect x="4" y="5" width="16" height="14" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8 10h8M8 14h5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
+    sum: '<svg viewBox="0 0 24 24" width="17" height="17"><path d="M5 19V11M12 19V5M19 19v-6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>',
     x: '<svg viewBox="0 0 24 24" width="17" height="17"><circle cx="12" cy="12" r="3.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M15.5 12v1.5a2.5 2.5 0 0 0 5 0V12a8.5 8.5 0 1 0-3.5 6.9" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
   };
   function renderNav() {
@@ -326,10 +381,96 @@
     };
     const B = builtinViews();
     $('#navList').innerHTML =
-      `<h3>Akış</h3>${B.filter((v) => v.icon).map((v) => btn(v, ICON[v.icon])).join('')}` +
+      `<h3>Akış</h3>${B.filter((v) => v.icon).map((v) => btn(v, ICON[v.icon])).join('')}<button class="nv ${S.page === 'ozet' ? 'on' : ''}" data-page="ozet">${ICON.sum}<span class="lbl">Masa özeti</span><span class="n">${unownedN() || ''}</span></button>` +
       `<h3>Masalar</h3>${B.filter((v) => v.desk).map((v) => btn(v)).join('')}` +
       (B.some((v) => v.follow) ? `<h3>Hesap takibi</h3>${B.filter((v) => v.follow).map((v) => btn(v, ICON.x)).join('')}` : '') +
       `<h3>Ekranlarım <button type="button" data-act="newview" title="Yeni ekran" aria-label="Yeni ekran">+</button></h3>${S.custom.map((v) => btn(v, ICON.user)).join('') || '<p class="hint" style="margin:2px 10px 0">Editöre özel ekran kurmak için + düğmesine basın.</p>'}`;
+  }
+
+  // ------------------------------------------------------------ masa özeti (vardiya özeti + masa istatistikleri)
+  // Vardiyalar İstanbul saatiyle 00–08, 08–16, 16–24. Tüm hesaplar tarayıcıda, eldeki veriden yapılır.
+  function shiftStart(d = new Date()) {
+    const ist = new Date(d.getTime() + 3 * 3600e3); const h = ist.getUTCHours();
+    ist.setUTCHours(h >= 16 ? 16 : h >= 8 ? 8 : 0, 0, 0, 0); return new Date(ist.getTime() - 3 * 3600e3);
+  }
+  function ozWindow() {
+    const w = S.ozWin || 'shift', now = new Date();
+    if (w === 'shift') { const a = shiftStart(now); return [a, `${fmtTime(a.toISOString())} vardiyasından bu yana`]; }
+    if (w === 'today') { const a = new Date(now.getTime() + 3 * 3600e3); a.setUTCHours(0, 0, 0, 0); return [new Date(a.getTime() - 3 * 3600e3), 'Bugün']; }
+    return [new Date(now - (+w) * 3600e3), w === '168' ? 'Son 7 gün' : `Son ${w} saat`];
+  }
+  const unownedN = () => { const since = new Date(Date.now() - 12 * 3600e3).toISOString(); return S.masa ? S.items.filter((i) => i.p >= 1 && i.ts >= since && visibleBase(i) && !S.statuses.get(i.id)?.s && !S.read.has(i.id)).length : 0; };
+  function ozItems() { const [a] = ozWindow(); const A = a.toISOString(); return S.items.filter((i) => i.ts >= A && visibleBase(i)); }
+  const ozRow = (i) => `<li><time>${fmtTime(i.ts)}</time><span class="osrc">${esc(SRC[i.s]?.name || i.s)}</span><a href="${esc(i.url)}" target="_blank" rel="noopener">${esc(i.title)}</a>${statusBadge(i.id)}</li>`;
+  const mins = (ms) => { const m = Math.round(ms / 60000); return m < 60 ? `${m} dk` : `${Math.floor(m / 60)} sa ${m % 60} dk`; };
+  const median = (a) => { if (!a.length) return null; const b = [...a].sort((x, y) => x - y); return b[Math.floor(b.length / 2)]; };
+  function renderOzet() {
+    const tab = S.ozTab || 'vardiya';
+    $$('#ozTab button').forEach((b) => b.classList.toggle('on', b.dataset.t === tab));
+    $$('#ozWin button').forEach((b) => b.classList.toggle('on', b.dataset.w === (S.ozWin || 'shift')));
+    const [, label] = ozWindow();
+    const items = ozItems();
+    $('#ozTitle').textContent = tab === 'vardiya' ? 'Vardiya özeti' : 'Masa istatistikleri';
+    $('#ozSub').innerHTML = `${esc(label)} · <b>${items.length.toLocaleString('tr-TR')}</b> bildirim · <span class="r">${items.filter((i) => i.p === 2).length} acil</span> · ${items.filter((i) => i.p === 1).length} önemli`;
+    $('#ozBody').innerHTML = tab === 'vardiya' ? ozVardiya(items) : ozMasa(items);
+  }
+  function ozVardiya(items) {
+    const acil = items.filter((i) => i.p === 2);
+    const imp = items.filter((i) => i.p === 1 && !(i.s === 'kap' || i.c === 'trend'));
+    const byCat = {};
+    imp.forEach((i) => (byCat[i.c] ||= []).push(i));
+    const cats = Object.entries(byCat).sort((a, b) => b[1].length - a[1].length);
+    const kap = items.filter((i) => i.s === 'kap' && i.p >= 1);
+    const xt = items.filter((i) => SRC[i.s]?.type === 'xtrends'), gt = items.filter((i) => SRC[i.s]?.type === 'gtrends');
+    const srcCount = Object.entries(items.reduce((m, i) => { const k = SRC[i.s]?.name || i.s; m[k] = (m[k] || 0) + 1; return m; }, {})).sort((a, b) => b[1] - a[1]).slice(0, 10);
+    const ev = buildEvents(items.filter((i) => i.p >= 1 || SRC[i.s]?.group === 'ajans' || i.c === 'ajans'));
+    const multi = [...new Set(ev.values())].sort((a, b) => b.members.length - a.members.length || b.ts.localeCompare(a.ts)).slice(0, 8);
+    const card = (t, body, n) => `<section class="ocard"><h2>${t}${n != null ? ` <span class="n">${n}</span>` : ''}</h2>${body}</section>`;
+    const list = (arr, max = 8) => arr.length ? `<ol class="olist">${arr.slice(0, max).map(ozRow).join('')}</ol>${arr.length > max ? `<p class="hint">+${arr.length - max} kayıt daha akışta</p>` : ''}` : '<p class="hint">Yok</p>';
+    return `<div class="ogrid">
+      ${card('Acil gelişmeler', list(acil, 12), acil.length)}
+      ${card('Birden çok kaynakta geçenler', multi.length ? `<ol class="olist">${multi.map((e) => `<li><time>${fmtTime(e.lead.ts)}</time><span class="flag multi">${new Set(e.members.map((m) => m.s)).size} kaynak</span><a href="${esc(e.lead.url)}" target="_blank" rel="noopener">${esc(e.lead.title)}</a></li>`).join('')}</ol>` : '<p class="hint">Yok</p>', multi.length)}
+      ${cats.map(([c, arr]) => card(`${esc(CAT[c]?.label || c)} · önemli`, list(arr, 5), arr.length)).join('')}
+      ${card('KAP · önemli bildirimler', list(kap, 6), kap.length)}
+      ${card('X gündemine girenler', xt.length ? `<ol class="olist">${xt.slice(0, 10).map(ozRow).join('')}</ol>` : '<p class="hint">Yok</p>', xt.length)}
+      ${card('Google’da yükselen aramalar', gt.length ? `<ol class="olist">${gt.slice(0, 8).map(ozRow).join('')}</ol>` : '<p class="hint">Yok</p>', gt.length)}
+      ${card('En çok bildirim gelen kaynaklar', `<ol class="obars">${srcCount.map(([k, v]) => `<li><span>${esc(k)}</span><i style="--w:${Math.round((v / srcCount[0][1]) * 100)}%"></i><b>${v}</b></li>`).join('')}</ol>`)}
+    </div>`;
+  }
+  function ozMasa(items) {
+    if (!S.masa) return `<div class="note">Masa istatistikleri, kartlardaki <b>Al / Teyit / Yayında / Pas</b> durumlarından hesaplanır. Bunun için ekip durumunu açın: Ayarlar → <b>Ekip durumu</b> → masa kodu ve adınız. <button type="button" class="btn sm" id="ozTeam">Ekip durumunu aç</button></div>`;
+    const withSt = items.map((i) => ({ i, st: S.statuses.get(i.id) })).filter((x) => x.st?.s);
+    const ed = {};
+    withSt.forEach(({ i, st }) => {
+      const e = (ed[st.n] ||= { alindi: 0, teyit: 0, yayinda: 0, pas: 0, lat: [] });
+      e[st.s] = (e[st.s] || 0) + 1;
+      const d = new Date(st.t) - new Date(i.ts); if (d >= 0 && d < 48 * 3600e3) e.lat.push(d);
+    });
+    const rows = Object.entries(ed).sort((a, b) => (b[1].alindi + b[1].yayinda + b[1].teyit) - (a[1].alindi + a[1].yayinda + a[1].teyit));
+    const pub = withSt.filter((x) => x.st.s === 'yayinda').map((x) => new Date(x.st.t) - new Date(x.i.ts)).filter((d) => d >= 0 && d < 48 * 3600e3);
+    const important = items.filter((i) => i.p >= 1 && !(i.c === 'trend'));
+    const taken = important.filter((i) => S.statuses.get(i.id)?.s);
+    const unowned = important.filter((i) => !S.statuses.get(i.id)?.s).sort((a, b) => b.p - a.p || b.ts.localeCompare(a.ts));
+    const byCat = {};
+    important.forEach((i) => { const c = (byCat[i.c] ||= { n: 0, t: 0 }); c.n++; if (S.statuses.get(i.id)?.s) c.t++; });
+    const kpi = (v, l) => `<div class="kpi"><b>${v}</b><span>${l}</span></div>`;
+    return `<div class="kpis">${kpi(withSt.length, 'durum verilen kayıt')}${kpi(withSt.filter((x) => x.st.s === 'yayinda').length, 'yayına çıkan')}${kpi(pub.length ? mins(median(pub)) : '—', 'kaynaktan yayına (ortanca)')}${kpi(important.length ? Math.round((taken.length / important.length) * 100) + '%' : '—', 'önemli/acil kayıtların sahiplenilme oranı')}</div>
+      <div class="ogrid">
+        <section class="ocard wide"><h2>Editörler</h2>${rows.length ? `<table class="otable"><thead><tr><th>Editör</th><th>Alındı</th><th>Teyit</th><th>Yayında</th><th>Pas</th><th>İlk tepki (ortanca)</th></tr></thead><tbody>${rows.map(([n, e]) => `<tr><td>${esc(n)}${n === S.me ? ' <span class="hint">(siz)</span>' : ''}</td><td>${e.alindi}</td><td>${e.teyit}</td><td>${e.yayinda}</td><td>${e.pas}</td><td>${e.lat.length ? mins(median(e.lat)) : '—'}</td></tr>`).join('')}</tbody></table><p class="hint">Her kaydın en son durumu sayılır; “ilk tepki”, kaydın akışa düşmesinden durum verilmesine kadar geçen süredir.</p>` : '<p class="hint">Bu dönemde durum verilmiş kayıt yok.</p>'}</section>
+        <section class="ocard"><h2>Sahipsiz önemli ve acil <span class="n">${unowned.length}</span></h2>${unowned.length ? `<ol class="olist">${unowned.slice(0, 12).map(ozRow).join('')}</ol>` : '<p class="hint">Hepsi sahiplenilmiş.</p>'}</section>
+        <section class="ocard"><h2>Masalara göre sahiplenme</h2><ol class="obars">${Object.entries(byCat).sort((a, b) => b[1].n - a[1].n).map(([c, v]) => `<li><span>${esc(CAT[c]?.label || c)}</span><i style="--w:${Math.round((v.t / v.n) * 100)}%"></i><b>${v.t}/${v.n}</b></li>`).join('')}</ol></section>
+      </div>`;
+  }
+  function ozText() {
+    const items = ozItems(), [, label] = ozWindow();
+    const acil = items.filter((i) => i.p === 2), imp = items.filter((i) => i.p === 1 && i.s !== 'kap' && i.c !== 'trend');
+    const xt = items.filter((i) => SRC[i.s]?.type === 'xtrends');
+    const L = [`RESMÎ AKIŞ · ${label.toUpperCase()}`, `${items.length} bildirim · ${acil.length} acil · ${imp.length} önemli`, ''];
+    if (acil.length) { L.push('ACİL'); acil.slice(0, 10).forEach((i) => L.push(`• ${fmtTime(i.ts)} ${SRC[i.s]?.name || i.s}: ${i.title}`)); L.push(''); }
+    if (imp.length) { L.push('ÖNEMLİ'); imp.slice(0, 12).forEach((i) => L.push(`• ${fmtTime(i.ts)} ${SRC[i.s]?.name || i.s}: ${i.title}`)); L.push(''); }
+    if (xt.length) { L.push('X GÜNDEMİ'); L.push(xt.slice(0, 8).map((i) => i.title.replace(/^X gündemine hızlı giriş:\s*/i, '')).join(' · ')); L.push(''); }
+    L.push(location.href.split('#')[0]);
+    return L.join('\n');
   }
 
   function renderFeed() {
@@ -521,10 +662,12 @@
     $('#customRange').hidden = S.range !== 'custom';
     $('#showLow').checked = S.showLow;
     $('#grpKap').checked = S.groupKap;
+    $('#mergeEv').checked = S.mergeEv;
     $('#btnCols').classList.toggle('on', S.colmode && S.page === 'feed');
     $('#feedView').hidden = !(S.page === 'feed' && !S.colmode);
     $('#colsView').hidden = !(S.page === 'feed' && S.colmode);
     $('#sourcesView').hidden = S.page !== 'sources';
+    $('#ozetView').hidden = S.page !== 'ozet';
     $$('#tabbar button').forEach((b) => b.classList.toggle('on', b.dataset.tab === (S.page === 'sources' ? 'sources' : 'feed')));
   }
   function updateTitle() {
@@ -534,6 +677,7 @@
   }
   function renderMain() {
     if (S.page === 'sources') renderSources();
+    else if (S.page === 'ozet') renderOzet();
     else if (S.colmode) renderColumns();
     else renderFeed();
   }
@@ -555,12 +699,15 @@
     if (!r.ok) throw new Error(`${path}: HTTP ${r.status}`);
     return r.json();
   }
+  // Google Haberler'den gelen bazı başlıkların sonunda kalan yayıncı adını temizle (eski kayıtlar için)
+  const JUNK = /^((\S+\s+){0,4}dosyas[ıi]n[ıi]\s+)?indir\.?$/i;
+  const tidyTitle = (it) => { if (it.s === 'ajans-iha') it.title = it.title.replace(/\s*[-–—|]?\s*İhlas Haber Ajansı\s*$/, ''); return it; };
   function ingest(latest, initial) {
     S.generated = latest.generated;
     S.trends = latest.trends || {};
     S.health = latest.health || {};
     const added = [];
-    for (const it of latest.items || []) if (!S.byId.has(it.id)) { S.byId.set(it.id, it); if (!initial) added.push(it); }
+    for (const it of latest.items || []) if (!S.byId.has(it.id) && !JUNK.test(it.title)) { tidyTitle(it); S.byId.set(it.id, it); if (!initial) added.push(it); }
     S.items = [...S.byId.values()].filter((i) => Date.now() - new Date(i.ts) < (S.cfg.keepHours || 72) * 3600e3 + 3600e3).sort((a, b) => b.ts.localeCompare(a.ts));
     S.byId = new Map(S.items.map((i) => [i.id, i]));
     return added;
@@ -683,9 +830,19 @@
     const t = $('#toast'); t.textContent = msg; t.hidden = false;
     clearTimeout(toast.h); toast.h = setTimeout(() => (t.hidden = true), 2600);
   }
+  // Haber iskeleti: CMS'e yapıştırılıp doldurulacak sade metin (kaynaktaki ifadeler aynen, yorum eklenmez).
+  function draftText(it) {
+    const e = evOf(it), src = SRC[it.s]?.name || it.s;
+    const when = new Date(it.ts).toLocaleString('tr-TR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
+    const L = [`BAŞLIK: ${it.title}`, `SPOT: ${it.sum || '(spot yazılacak)'}`, '', `KAYNAK: ${src} — ${when}`, `BAĞLANTI: ${it.url}`];
+    if (e) { L.push('', 'DİĞER KAYNAKLAR:'); e.members.filter((m) => m.id !== it.id).forEach((m) => L.push(`- ${SRC[m.s]?.name || m.s} (${fmtTime(m.ts)}): ${m.title} — ${m.url}`)); }
+    L.push('', `MASA: ${CAT[it.c]?.label || ''}${it.p ? ` · ${it.p === 2 ? 'ACİL' : 'ÖNEMLİ'}` : ''}`);
+    if ((it.tags || []).length) L.push(`ETİKETLER: ${it.tags.join(', ')}`);
+    return L.join('\n');
+  }
   const shareText = (it) => `${SRC[it.s]?.name || it.s} · ${fmtTime(it.ts)}\n${it.title}\n${it.url}`;
-  async function copy(text) {
-    try { await navigator.clipboard.writeText(text); toast('Kopyalandı'); }
+  async function copy(text, msg = 'Kopyalandı') {
+    try { await navigator.clipboard.writeText(text); toast(msg); }
     catch { openDialog(`<h3>Kopyalayın</h3><div class="field"><textarea readonly>${esc(text)}</textarea></div><div class="row end"><button class="btn" value="close">Kapat</button></div>`); $('#dlgBody textarea').select(); }
   }
   function onFeedClick(e) {
@@ -708,6 +865,7 @@
     if (act === 'editview') return editView(b.dataset.view);
     if (!it) return;
     if (act === 'copy') { copy(shareText(it)); markRead(it.id); }
+    if (act === 'draft') { copy(draftText(it), 'Haber taslağı kopyalandı'); markRead(it.id); }
     if (act === 'st') setStatus(it.id, b.dataset.st);
     if (act === 'share') { if (navigator.share) navigator.share({ title: it.title, text: shareText(it), url: it.url }).catch(() => {}); else assign(it); }
     if (act === 'assign') assign(it);
@@ -1026,11 +1184,11 @@
     S.page = page;
     if (view) { S.view = view; S.limit = 150; LS.set('view', view); }
     if (page === 'feed' && view) { S.colmode = false; LS.set('colmode', false); }
-    const hash = page === 'sources' ? 'kaynaklar' : S.view;
+    const hash = page === 'sources' ? 'kaynaklar' : page === 'ozet' ? 'ozet' : S.view;
     if (/^[\w-]+$/.test(hash) && location.hash !== '#' + hash) history.replaceState(null, '', '#' + hash);
     closeDrawers();
     syncControls(); renderNav(); renderMain();
-    ($(page === 'sources' ? '#sourcesView' : '#feedView')).scrollTop = 0;
+    ($(page === 'sources' ? '#sourcesView' : page === 'ozet' ? '#ozetView' : '#feedView')).scrollTop = 0;
   }
   function closeDrawers() { $('#app').classList.remove('nav-open', 'rail-open'); $('#scrim').hidden = true; }
   function applyTheme() { if (S.theme) document.documentElement.dataset.theme = S.theme; else delete document.documentElement.dataset.theme; }
@@ -1041,6 +1199,7 @@
     const b = e.target.closest('button'); if (!b) return;
     if (b.dataset.act === 'newview') return editView();
     if (b.dataset.view) go('feed', b.dataset.view);
+    if (b.dataset.page) go(b.dataset.page);
   });
   $('#navList').addEventListener('dblclick', (e) => { const b = e.target.closest('[data-view]'); if (b && b.dataset.view.startsWith('u-')) editView(b.dataset.view); });
   $('#rangeSeg').addEventListener('click', (e) => {
@@ -1062,6 +1221,11 @@
     if (S.stFilter && S.stFilter !== 'unread' && (!S.masa || !S.me)) { e.target.value = ''; S.stFilter = ''; return teamDialog(); }
     renderMain();
   });
+  $('#ozTab').addEventListener('click', (e) => { const t = e.target.closest('button')?.dataset.t; if (t) { S.ozTab = t; renderOzet(); } });
+  $('#ozWin').addEventListener('click', (e) => { const w = e.target.closest('button')?.dataset.w; if (w) { S.ozWin = w; renderOzet(); } });
+  $('#ozCopy').addEventListener('click', () => copy(ozText(), 'Özet kopyalandı'));
+  $('#ozBody').addEventListener('click', (e) => { if (e.target.id === 'ozTeam') teamDialog(); });
+  $('#mergeEv').addEventListener('change', (e) => { S.mergeEv = e.target.checked; LS.set('mergeEv', S.mergeEv); S.limit = 150; renderMain(); });
   $('#grpKap').addEventListener('change', (e) => { S.groupKap = e.target.checked; LS.set('groupKap', S.groupKap); S.limit = 150; renderMain(); });
   $('#showLow').addEventListener('change', (e) => { S.showLow = e.target.checked; LS.set('showLow', S.showLow); renderAll(); });
   let qT;
@@ -1109,6 +1273,7 @@
     const id = location.hash.slice(1);
     if (id.startsWith('ekran=')) importView(id);
     else if (id === 'kaynaklar') go('sources');
+    else if (id === 'ozet') go('ozet');
     else if (allViews().some((v) => v.id === id) && (id !== S.view || S.page !== 'feed' || S.colmode)) go('feed', id);
   });
 
@@ -1127,6 +1292,7 @@
     }
     if (h.startsWith('ekran=')) importView(h);
     else if (h === 'kaynaklar') S.page = 'sources';
+    else if (h === 'ozet') S.page = 'ozet';
     else if (h && allViews().some((v) => v.id === h)) S.view = h;
     if (!allViews().some((v) => v.id === S.view)) S.view = 'all';
     if (S.range === 'custom') S.range = '72';

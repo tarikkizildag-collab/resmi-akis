@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { FETCHERS, isGenericTitle, enrichPage } from './fetchers.mjs';
 import { errMsg } from './http.mjs';
 import { hash, makeMatcher, istanbulDay, pool } from './util.mjs';
-import { sendNotifications } from './notify.mjs';
+import { sendNotifications, sendShiftDigest, shiftSlot } from './notify.mjs';
 import { syncStatuses } from './status.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -190,6 +190,12 @@ if (!DRY) {
   if (!NO_NOTIFY && !firstRun && added.length) {
     try { await sendNotifications(added, { settings, sources: cfg.sources }); } catch (e) { console.log('  ! bildirim hatası:', errMsg(e)); }
   } else if (firstRun) console.log('  (ilk çalışma: bildirim gönderilmedi)');
+  // Vardiya devir özeti (Telegram kuruluysa): vardiya değiştiğinde bir kez
+  const slot = shiftSlot(now).id;
+  if (state.lastDigest && state.lastDigest !== slot && !NO_NOTIFY) {
+    try { if (await sendShiftDigest(merged, { settings, sources: cfg.sources })) console.log('  ✉ vardiya özeti gönderildi'); } catch (e) { console.log('  ! vardiya özeti:', errMsg(e)); }
+  }
+  state.lastDigest = slot;
   if (process.env.RA_MASA_KODU) {
     try { const r = await syncStatuses(PUB, process.env.RA_MASA_KODU); console.log(`  ⚑ ekip durumları: ${r.total} kayıt (${r.merged} güncellendi)`); }
     catch (e) { console.log('  ! ekip durumları alınamadı:', errMsg(e)); }

@@ -137,3 +137,13 @@ web/                     arayüz: index.html, app.js, style.css, sw.js (PWA)
 ```
 
 Veriler `data` dalında tek bir commit olarak tutulur, geçmiş şişmez. Akış son 72 saati, arşiv 60 günü saklar.
+
+## Aralık 2026 eklemeleri
+
+- **Ajans son dakika** masası: Anadolu Ajansı (güncel RSS), DHA (son dakika sayfası), İHA, Reuters ve AFP (Google Haberler araması üzerinden; bu ajansların herkese açık son dakika akışı yok). Ajans kayıtları anahtar kelimeyle "acil"e yükseltilmez; başlıkta "son dakika / flaş / breaking" geçerse "önemli" olur.
+- **Kümeler**: KAP, trendler ve ajans kayıtları gün gün tek kartta toplanır (filtrelerde "Kümele").
+- **Aynı olayı birleştir**: farklı kaynaklarda benzer başlıklı kayıtlar (8 saat içinde) tek kartta, "N kaynakta" rozetiyle gösterilir.
+- **Taslak** düğmesi: başlık, spot, kaynak ve diğer kaynaklarla haber iskeleti kopyalar.
+- **Masa özeti** sayfası: vardiya özeti (00–08, 08–16, 16–24) ve masa istatistikleri (ekip durumu açıksa). Telegram kuruluysa her vardiya değişiminde biten vardiyanın devir özeti gider (`settings.json → notify.digest.enabled: false` ile kapatılır).
+- **Genel başlıklar** ("BASIN AÇIKLAMASI" gibi) sayfanın kendisinden gerçek başlık ya da ilk cümleyle doldurulur.
+- 30 büyükşehir belediyesi izleniyor; MSB ve DMM GitHub'dan açılmadığı için Google Haberler'in dizinlediği sayfaları üzerinden izleniyor.
