@@ -254,20 +254,26 @@
       </div>
     </li>`;
   }
-  // KAP kümeleri: aynı günün KAP bildirimleri tek kartta toplanır; kart, o günün en son KAP bildiriminin yerinde durur
-  // (yeni KAP geldikçe küme yukarı çıkar, içinde en yenisi en üstte). Acil KAP kümeye girmez, tek başına görünür.
-  const isKap = (it) => it.s === 'kap' || SRC[it.s]?.type === 'kap';
+  // Kümeler: KAP, trendler ve ajans akışları gibi yoğun kaynaklar gün gün tek kartta toplanır. Kart, o günün
+  // en son öğesinin yerinde durur (yeni öğe geldikçe yukarı çıkar, içinde en yenisi en üstte).
+  // Acil öğeler kümeye girmez, tek başına görünür. Neredeyse tamamı aynı türden olan ekranlarda (ör. KAP masası) kümeleme yapılmaz.
+  const GROUPS = [
+    { id: 'kap', name: 'KAP bildirimleri', mono: 'K', test: (it) => it.s === 'kap' || SRC[it.s]?.type === 'kap' },
+    { id: 'trend', name: 'Trendler', mono: 'T', test: (it) => it.c === 'trend' || ['gtrends', 'xtrends', 'wiki'].includes(SRC[it.s]?.type) },
+    { id: 'ajans', name: 'Ajans son dakika', mono: 'A', test: (it) => it.c === 'ajans' || SRC[it.s]?.group === 'ajans' },
+  ];
   function entries(list) {
     const plain = () => list.map((it) => ({ it }));
-    if (!S.groupKap || S.q) return plain();
-    const kapN = list.reduce((n, i) => n + (isKap(i) ? 1 : 0), 0);
-    if (kapN < 3 || kapN / list.length > 0.85) return plain(); // KAP masası gibi neredeyse tamamı KAP olan ekranlarda kümeleme yok
+    if (!S.groupKap || S.q || !list.length) return plain();
+    const active = GROUPS.filter((G) => { const n = list.reduce((k, i) => k + (G.test(i) ? 1 : 0), 0); return n >= 3 && n / list.length <= 0.85; });
+    if (!active.length) return plain();
     const out = [], groups = new Map();
     for (const it of list) {
-      if (isKap(it) && it.p < 2) {
-        const key = 'kap|' + dayLabel(it.ts);
+      const G = it.p < 2 && active.find((g) => g.test(it));
+      if (G) {
+        const key = G.id + '|' + dayLabel(it.ts);
         let g = groups.get(key);
-        if (!g) { g = { key, items: [] }; groups.set(key, g); out.push({ grp: g }); }
+        if (!g) { g = { key, G, items: [] }; groups.set(key, g); out.push({ grp: g }); }
         g.items.push(it);
       } else out.push({ it });
     }
@@ -281,14 +287,16 @@
     const fresh = g.items.some((i) => S.fresh.has(i.id) && !S.read.has(i.id));
     const c = CAT[g.items[0].c] || {};
     const shown = open ? g.items : g.items.slice(0, 3);
+    const bySrc = g.G.id === 'kap' ? '' : Object.entries(g.items.reduce((m, i) => { const k = SRC[i.s]?.name || i.s; m[k] = (m[k] || 0) + 1; return m; }, {})).sort((x, y) => y[1] - x[1]).slice(0, 5).map(([k, v]) => `${esc(k)} ${v}`).join(' · ');
     return `<li class="grp ${open ? 'open' : ''}" data-grp="${esc(g.key)}" style="--cc:${esc(c.color || '#888')}">
-      <div class="grphead"><div class="av" aria-hidden="true">K</div>
-        <div class="gt"><b>KAP bildirimleri</b>${fresh ? ' <span class="flag new">YENİ</span>' : ''}
-          <span class="gmeta">${n} bildirim${imp ? ` · <span class="amb">${imp} önemli</span>` : ''}${unread ? ` · ${unread} okunmamış` : ''} · ${fmtTime(g.items[n - 1].ts)}–${fmtTime(g.items[0].ts)}</span></div>
+      <div class="grphead"><div class="av" aria-hidden="true">${g.G.mono}</div>
+        <div class="gt"><b>${esc(g.G.name)}</b>${fresh ? ' <span class="flag new">YENİ</span>' : ''}
+          <span class="gmeta">${n} bildirim${imp ? ` · <span class="amb">${imp} önemli</span>` : ''}${unread ? ` · ${unread} okunmamış` : ''} · ${fmtTime(g.items[n - 1].ts)}–${fmtTime(g.items[0].ts)}</span>
+          ${bySrc ? `<span class="gmeta">${bySrc}</span>` : ''}</div>
         ${unread ? '<button type="button" class="btn ghost sm" data-act="grpread">Okundu say</button>' : ''}
         <button type="button" class="btn ghost sm" data-act="grp">${open ? 'Daralt' : `Tümü (${n})`}</button></div>
       <ol class="grpl">${shown.map(itemHTML).join('')}</ol>
-      ${!open && n > 3 ? `<button type="button" class="grpmore" data-act="grp">+${n - 3} KAP bildirimi daha</button>` : ''}
+      ${!open && n > 3 ? `<button type="button" class="grpmore" data-act="grp">+${n - 3} bildirim daha</button>` : ''}
     </li>`;
   }
   function listHTML(ents) {

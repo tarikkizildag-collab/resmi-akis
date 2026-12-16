@@ -77,6 +77,33 @@ export async function rss(src) {
   return { items };
 }
 
+// ---------------------------------------------------------------- Google Haberler araması (ücretsiz RSS)
+// Kendi RSS'i olmayan ajanslar (Reuters, İHA, AFP) için. Başlıktaki " - Yayıncı" eki atılır,
+// aynı başlığın farklı sitelerdeki kopyaları tekilleştirilir; sourceInclude ile yayıncı süzülebilir.
+export async function gnews(src) {
+  const { text } = await fetchText(src.url);
+  const $ = cheerio.load(text, { xmlMode: true });
+  const srcInc = src.sourceInclude ? new RegExp(src.sourceInclude, 'i') : null;
+  const titleInc = src.include ? new RegExp(src.include, 'i') : null;
+  const seen = new Set();
+  const items = [];
+  $('item').each((_, el) => {
+    const $e = $(el);
+    const publisher = clean($e.children('source').first().text());
+    if (srcInc && !srcInc.test(publisher)) return;
+    let title = htmlToText($e.children('title').first().text());
+    if (publisher && title.endsWith(' - ' + publisher)) title = title.slice(0, -(publisher.length + 3)).trim();
+    else if (!publisher && src.stripSuffix !== false) title = title.replace(/\s+-\s+[^-]{2,40}$/, '').trim();
+    if (!title || (titleInc && !titleInc.test(title))) return;
+    const k = norm(title).slice(0, 90);
+    if (seen.has(k)) return;
+    seen.add(k);
+    const link = clean($e.children('link').first().text());
+    items.push({ key: clean($e.children('guid').first().text()) || link, title: truncate(title, 300), url: link, t: parseDate($e.children('pubDate').first().text()), summary: publisher && src.showPublisher ? publisher : '' });
+  });
+  return { items: items.slice(0, src.max ?? 60) };
+}
+
 // ---------------------------------------------------------------- youtube (ücretsiz RSS)
 export async function youtube(src, ctx) {
   let id = (src.url.match(/channel\/(UC[\w-]{22})/) || [])[1] || ctx.sstate.channelId;
@@ -447,5 +474,5 @@ export async function xsyndication(src, ctx) {
   return { items };
 }
 
-export const FETCHERS = { xsyndication, tuik, linkwatch, rss, youtube, telegram, kap, resmigazete, afad, usgs, mgm, gtrends, xtrends, wiki };
+export const FETCHERS = { gnews, xsyndication, tuik, linkwatch, rss, youtube, telegram, kap, resmigazete, afad, usgs, mgm, gtrends, xtrends, wiki };
 export { makeMatcher };

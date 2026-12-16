@@ -47,7 +47,7 @@ const health = latest.health || {};
 
 const urgentMatch = makeMatcher(settings.priority?.urgent);
 const importantMatch = makeMatcher(settings.priority?.important);
-const BOOSTABLE = new Set(['rss', 'linkwatch', 'kap', 'resmigazete', 'youtube', 'telegram', 'tuik', 'xsyndication']);
+const BOOSTABLE = new Set(['gnews', 'rss', 'linkwatch', 'kap', 'resmigazete', 'youtube', 'telegram', 'tuik', 'xsyndication']);
 
 const sources = cfg.sources.filter((s) => s.enabled !== false && FETCHERS[s.type] && (!ONLY || ONLY.includes(s.id)));
 console.log(`▶ ${sources.length} kaynak taranıyor (${DRY ? 'deneme' : 'canlı'})…`);
@@ -106,7 +106,10 @@ for (const { src, sstate, r, err, ms } of results) {
   for (const i of newOnes) {
     let p = i.pri ?? src.pri ?? 0;
     const text = `${i.title} ${i.summary || ''}`;
-    if (BOOSTABLE.has(src.type) && !i.low) {
+    // Ajans akışları gibi yoğun kaynaklarda (boost: false) anahtar kelime yükseltmesi yapılmaz; yalnızca
+    // başlıkta "son dakika / flaş / breaking" gibi işaret varsa "önemli" olur. Böylece acil sekmesi ve bildirimler dolmaz.
+    if (src.breaking && new RegExp(src.breaking, 'i').test(i.title)) p = Math.max(p, 1);
+    else if (BOOSTABLE.has(src.type) && src.boost !== false && !i.low) {
       if (urgentMatch(i.title)) p = 2;
       else if (importantMatch(text)) p = Math.max(p, 1);
     }
@@ -165,7 +168,7 @@ if (!DRY) {
   writeJSON(path.join(PUB, 'config.json'), {
     siteTitle: settings.siteTitle,
     categories: cfg.categories,
-    sources: cfg.sources.map(({ id, name, type, url, cat, pri, enabled, note, user }) => ({ id, name, type, url, cat, pri, enabled: enabled !== false, note, user: user || undefined })),
+    sources: cfg.sources.map(({ id, name, type, url, cat, pri, enabled, note, user, group }) => ({ id, name, type, url, cat, pri, enabled: enabled !== false, note, user: user || undefined, group: group || undefined })),
     team: settings.team || [],
     accounts: accounts.groups || [],
     workflow: 'collect.yml',
