@@ -11,6 +11,16 @@ function textOf($, el) {
   return clean($el.text()) || clean($el.attr('title')) || clean($el.find('img').attr('alt'));
 }
 
+// Bağlantı metinlerindeki "Detay için tıklayınız", "Devamını oku" gibi ekleri atar; yalnızca "… dosyasını indir" olan bağlantıları eler.
+const TAIL_RE = /[\s.:,-]*(detay(lar)?(ı)? [iİ]ç[iİ]n tıklay[ıi]n(ız)?|detaylar [iİ]ç[iİ]n|devamını oku(mak [iİ]ç[iİ]n tıklay[ıi]n(ız)?)?|devamı [iİ]ç[iİ]n tıklay[ıi]n(ız)?|haberin devamı|devamı|tıklay[ıi]n(ız)?|ayrıntılar [iİ]ç[iİ]n tıklay[ıi]n(ız)?)[\s.!…]*$/i;
+const JUNK_RE = /^((\S+\s+){0,4}(dosyas[ıi]n[ıi]|belgesini|formunu)\s+)?(indir|indirin|indirmek [iİ]ç[iİ]n tıklay[ıi]n(ız)?)[\s.!]*$/i;
+function tidyTitle(t = '') {
+  const low = t.toLocaleLowerCase('tr-TR'); // BÜYÜK HARFLİ "TIKLAYINIZ" da yakalansın
+  const m = low.length === t.length ? low.match(TAIL_RE) : null;
+  const x = (m ? t.slice(0, m.index) : t).trim();
+  return JUNK_RE.test(x.toLocaleLowerCase('tr-TR')) ? '' : x;
+}
+
 function htmlToText(s = '') {
   if (!s) return '';
   if (!/[<&]/.test(s)) return clean(s);
@@ -48,8 +58,8 @@ export async function linkwatch(src, ctx) {
       const near = clean($(a).parent().text()).slice(0, 300);
       d = parseDate(near.match(/\d{1,2}[./]\d{1,2}[./]\d{4}|\d{1,2}\s+(?:Ocak|Şubat|Mart|Nisan|Mayıs|Haziran|Temmuz|Ağustos|Eylül|Ekim|Kasım|Aralık)\s+\d{4}/i)?.[0]);
     }
-    const title = stripDates(t);
-    if (title.length < Math.min(minLen, 12)) return;
+    const title = tidyTitle(stripDates(t));
+    if (!title || title.length < Math.min(minLen, 12)) return;
     const key = u.href;
     const prev = found.get(key);
     if (!prev || title.length > prev.title.length) found.set(key, { key, title: truncate(title, 300), url: u.href, t: d });
