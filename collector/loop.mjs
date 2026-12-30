@@ -12,7 +12,7 @@ import { topicFor } from './status.mjs';
 const MINUTES = +(process.env.LOOP_MINUTES || 50), PUSH = process.env.NO_PUSH !== '1';
 const EVERY = { turbo: 45e3, fast: 150e3, normal: 10 * 60e3, gnAjans: 5 * 60e3, gn: 30 * 60e3 };
 const LIMIT = { turbo: 20e3, fast: 40e3, normal: 120e3, gn: 40e3 };
-const HEARTBEAT = 90e3, FULL = 10 * 60e3, GN_GAP = 12e3, GN_REST = 20 * 60e3, PARALLEL = 8;
+const HEARTBEAT = 90e3, FULL = 10 * 60e3, GN_GAP = 30e3, GN_REST = 20 * 60e3, PARALLEL = 8;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const t0 = Date.now(), end = t0 + MINUTES * 60e3;
 process.on('unhandledRejection', (e) => console.log('! beklenmeyen hata:', e?.message || e));
