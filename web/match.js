@@ -47,18 +47,35 @@
     const N = own.length, idf = (w) => Math.log(1 + N / ((df.get(w) || 0) + 0.5)) * (WEAK.has(w) ? 0.45 : 1);
     const TI = T.map((s) => { let t = 0; s.forEach((w) => { t += idf(w); }); return t || 1; });
     // Aday aramada her habere giren kelimeler atlanır (hız); puanda yine sayılırlar
-    return { T, A, idx, idf, TI, near: new Map(), rare: (w) => !WEAK.has(w) && (df.get(w) || 0) <= Math.max(12, N * 0.06), done: new Map() };
+    const X = { T, A, idx, idf, TI, near: new Map(), rare: (w) => !WEAK.has(w) && (df.get(w) || 0) <= Math.max(12, N * 0.06), done: new Map() };
+    // Aynı olayı anlatan kendi haberlerimiz: biri gelişmeyle eşleşirse diğer sitedeki kardeşi de sayılır.
+    // (Haber güncellendikçe metni ajansın ilk başlığından uzaklaşıyor, ama iki sitemizin metni birbirine benzer kalıyor.)
+    const sib = new Map();
+    X.sibling = (k, site, sim, least) => {
+      const key = k + site; if (sib.has(key)) return sib.get(key);
+      const c = new Map(); let tot = 0;
+      A[k].forEach((w) => { if (WEAK.has(w)) return; const v = idf(w); tot += v; const l = idx.get(w); if (l.length > N * 0.1) return; l.forEach((j) => { if (own[j].s === site) { const e = c.get(j) || [0, 0]; e[0] += v; e[1]++; c.set(j, e); } }); });
+      let best = null;
+      c.forEach(([v, n], j) => {
+        if (n < least || Math.abs(new Date(own[j].d) - new Date(own[k].d)) > 18 * H || T[j].digest) return;
+        let tj = 0; A[j].forEach((w) => { if (!WEAK.has(w)) tj += idf(w); });
+        const r = v / Math.min(tot, tj); if (r >= sim && (!best || r > best.r)) best = { r, j };
+      });
+      sib.set(key, best); return best;
+    };
+    return X;
   }
   let memo = new WeakMap(); // own listesi değişmedikçe yalnızca yeni kayıtlar hesaplanır
   function cover(items, own, opt = {}) {
     const out = new Map(); // out.near: eşik altında kalan en yakın haberimiz ("benzer olabilir")
     out.near = new Map();
     if (!own.length) return out;
-    const { base = 0.55, short = 0.1, rev = 0.2, inBody = 0.9, info = 7, nameMin = 0.6, noName = 0.1, minStrong = 3 } = opt;
+    const { base = 0.55, short = 0.1, rev = 0.2, inBody = 0.9, info = 7, nameMin = 0.6, noName = 0.1, minStrong = 3, sim = 0.45, least = 9 } = opt;
     let X = memo.get(own);
     if (!X) memo.set(own, (X = prepare(own)));
     const { T, A, idx, idf, TI, rare, done } = X;
     out.near = X.near;
+    const sites = [...new Set(own.map((o) => o.s))];
     items.forEach((it) => {
       if (done.has(it.id)) { const c = done.get(it.id); if (c) out.set(it.id, c); return; }
       done.set(it.id, null);
@@ -80,8 +97,13 @@
         let back = 0; T[k].forEach((x) => { if (w.has(x) || sm.has(x)) back += idf(x); });
         const r = v / tot, need = base + short * Math.max(0, 6 - strong) / 4 + (pt ? 0 : noName), score = r + rev * (back / TI[k]);
         if (score < need || (g < info && !(r >= 0.8 && g >= 5))) { if (score > 0.42 && (!near || score > near.score)) near = { score, s: own[k].s, u: own[k].u, t: own[k].t, d: own[k].d }; return; }
-        if (!best[own[k].s] || score > best[own[k].s].score) best[own[k].s] = { score, u: own[k].u, t: own[k].t, d: own[k].d };
+        if (!best[own[k].s] || score > best[own[k].s].score) best[own[k].s] = { score, k, u: own[k].u, t: own[k].t, d: own[k].d };
       });
+      for (const [site, m] of Object.entries(best)) for (const o of sites) {
+        if (best[o] || o === site) continue;
+        const z = X.sibling(m.k, o, sim, least);
+        if (z) best[o] = { score: m.score * z.r, k: z.j, u: own[z.j].u, t: own[z.j].t, d: own[z.j].d, via: site };
+      }
       if (Object.keys(best).length) { out.set(it.id, best); done.set(it.id, best); }
       else if (near) X.near.set(it.id, near);
     });
