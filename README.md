@@ -147,3 +147,19 @@ Veriler `data` dalında tek bir commit olarak tutulur, geçmiş şişmez. Akış
 - **Masa özeti** sayfası: vardiya özeti (00–08, 08–16, 16–24) ve masa istatistikleri (ekip durumu açıksa). Telegram kuruluysa her vardiya değişiminde biten vardiyanın devir özeti gider (`settings.json → notify.digest.enabled: false` ile kapatılır).
 - **Genel başlıklar** ("BASIN AÇIKLAMASI" gibi) sayfanın kendisinden gerçek başlık ya da ilk cümleyle doldurulur.
 - 30 büyükşehir belediyesi izleniyor; MSB ve DMM GitHub'dan açılmadığı için Google Haberler'in dizinlediği sayfaları üzerinden izleniyor.
+
+## v3 (30 Aralık 2026)
+
+**Daha hızlı veri.** Toplayıcı artık ~50 dakika süren tek bir iş içinde döner (`collector/loop.mjs`): 10 dakikada bir tam tur, aralarda ~2,5 dakikada bir hızlı tur (`sources.json` içinde `"fast": true` olanlar: KAP, AA, DHA, bakanlıklar, X ve Google trendleri). Panel yeni kaydı son commit'in adresinden okur; GitHub'ın 5 dakikalık önbelleğine takılmaz. "Şimdi tara" sıraya girince dönen iş ~20 sn içinde yerini bırakır.
+
+**Tarayıcıdan canlı gelenler** (toplayıcıyı beklemez): Bitcoin (Binance), dolar, euro ve gram altın (Truncgil, dakikada bir), depremler (EMSC canlı kanalı). BIST 100 ve Brent toplayıcıdan gelir ve gecikmelidir (Yahoo Finance).
+
+**Ekranlar**
+- *Şu an*: büyüyen gelişmeler, bizde yok, harita, ajanda, yükselen konular, resmî kaynaklar.
+- *Bizde yok*: ajans ve resmî gelişmeleri kendi üç sitemizin yayın listesiyle karşılaştırır (`settings.json → ownSites`). Yalnızca kendi sitelerimiz okunur. Eşleştirme başlık ve anahtar kelime benzerliğiyle yapılır, kesin değildir.
+- *Harita*: il il haber yoğunluğu, MGM uyarıları, son 24 saatin depremleri. Sınırlar Natural Earth (kamu malı).
+- *Haber dosyaları*, *Başlık atölyesi*, *Doğrula*: tarayıcıda çalışır, veriler o tarayıcıda saklanır.
+- *Ajanda*: `config/calendar.json` (hazır takvim) ve `config/calendar-user.json` (panelden eklenenler). `est: 1` olan tarihler kurala göre hesaplanmıştır, teyit edilmelidir.
+- *Duvar ekranı*: `#duvar` adresi ya da `w` tuşu.
+
+**Diğer ayarlar**: `keepHoursByGroup` (ajans kayıtları 30 saat tutulur, resmî kayıtları listeden itmez), `priority.urgentExclude` (acil kelimesi geçse de acil sayılmayacak kalıplar).

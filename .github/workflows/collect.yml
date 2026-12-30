@@ -1,13 +1,13 @@
-name: Resmî Akış toplayıcı
+name: Haber Atlası toplayıcı
 
 # Çalışma düzeni:
-#  · Her tur bittikten sonra "sonraki-tur" işi ~8 dk bekleyip bir sonraki turu kendisi başlatır (zincir).
-#    Böylece GitHub'ın sık sık geciken/atlanan zamanlayıcısına bağlı kalınmaz; aralık ~10 dakikadır.
-#  · Zincir herhangi bir nedenle koparsa aşağıdaki zamanlayıcı yedek olarak yeniden başlatır.
-#  · Panelden "Şimdi tara" ile başlatılan tur beklemeden çalışır; ikinci bir zincir oluşmaz.
+#  · Bir iş ~50 dakika boyunca döner: 10 dakikada bir tam tur, aralarda ~2,5 dakikada bir hızlı tur (collector/loop.mjs).
+#  · İş bitince "sonraki-tur" bir sonrakini başlatır (zincir); GitHub'ın geciken zamanlayıcısına bağlı kalınmaz.
+#  · Zincir koparsa aşağıdaki zamanlayıcı yedek olarak yeniden başlatır.
+#  · Panelden "Şimdi tara" ya da kaynak ekleme yeni bir iş kuyruğa koyar; dönen iş bunu ~20 sn içinde görüp yerini bırakır.
 on:
   schedule:
-    - cron: "*/15 * * * *"   # yedek (GitHub yoğunlukta geciktirebilir)
+    - cron: "*/15 * * * *"
   workflow_dispatch:
     inputs:
       site:
@@ -27,20 +27,28 @@ permissions:
 jobs:
   collect:
     runs-on: ubuntu-latest
-    timeout-minutes: 9
+    timeout-minutes: 70
     concurrency:
       group: resmi-akis-collect
       cancel-in-progress: false
     environment:
       name: github-pages
       url: ${{ steps.deploy.outputs.page_url }}
+    env:
+      DATA_DIR: ${{ github.workspace }}/data
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+      TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+      TELEGRAM_CHAT_SPOR: ${{ secrets.TELEGRAM_CHAT_SPOR }}
+      TELEGRAM_CHAT_EKONOMI: ${{ secrets.TELEGRAM_CHAT_EKONOMI }}
+      NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+      RA_MASA_KODU: ${{ secrets.RA_MASA_KODU }}
     steps:
       - uses: actions/checkout@v4
 
       - name: Veri dalını al (yoksa boş başla)
-        run: |
-          git clone --depth 1 --branch data "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" data || mkdir -p data
-          rm -rf data/.git
+        run: git clone -q --depth 1 --branch data "https://x-access-token:${GH_TOKEN}@github.com/${GH_REPO}.git" data || mkdir -p data
 
       - uses: actions/setup-node@v4
         with:
@@ -49,36 +57,20 @@ jobs:
 
       - run: npm ci --no-audit --no-fund
 
-      - name: Kaynakları tara
-        env:
-          DATA_DIR: data
-          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
-          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-          TELEGRAM_CHAT_SPOR: ${{ secrets.TELEGRAM_CHAT_SPOR }}
-          TELEGRAM_CHAT_EKONOMI: ${{ secrets.TELEGRAM_CHAT_EKONOMI }}
-          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
-          RA_MASA_KODU: ${{ secrets.RA_MASA_KODU }}
+      - name: Tam tur
         run: node collector/collect.mjs
 
-      - name: Veri dalını kaydet (tek commit, geçmiş şişmez)
-        run: |
-          cd data
-          git init -q -b data
-          git config user.name "resmi-akis-bot"
-          git config user.email "actions@users.noreply.github.com"
-          git add -A
-          git commit -q -m "veri $(date -u +%FT%TZ)"
-          git push -q -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" data:data
+      - name: Veriyi kaydet
+        run: bash collector/save.sh
 
       # Pages yalnızca kod/ayar değişince (push) ya da elle "site" girdisiyle yayınlanır.
-      # Panel güncel veriyi doğrudan "data" dalından okur; her turda Pages'i yeniden yayınlamak gerekmez
-      # (aynı sürümün tekrar tekrar yayınlanması Pages'te takılmaya yol açıyordu).
+      # Panel güncel veriyi doğrudan "data" dalından okur.
       - name: Siteyi hazırla
         if: github.event_name == 'push' || inputs.site == true
         run: |
           mkdir -p _site
           cp -r web/* _site/
-          cp -r data/public _site/data
+          mkdir -p _site/data && cp -r data/public/* _site/data/
           touch _site/.nojekyll
 
       - if: github.event_name == 'push' || inputs.site == true
@@ -96,20 +88,24 @@ jobs:
         run: sleep 30
       - id: deploy2
         if: steps.deploy.outcome == 'failure'
+        continue-on-error: true
         uses: actions/deploy-pages@v4
+
+      - name: Sürekli tarama döngüsü
+        run: node collector/loop.mjs
 
   sonraki-tur:
     needs: collect
     if: always()
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 10
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
     steps:
-      - name: Bekle ve sonraki turu başlat (zaten bekleyen tur varsa başlatma)
+      - name: Sonraki turu başlat (zaten bekleyen tur varsa başlatma)
         run: |
-          sleep 480
+          if [ "${{ needs.collect.result }}" != "success" ]; then sleep 120; fi
           others=$(gh run list --workflow collect.yml --limit 20 --json databaseId,status \
             --jq "[.[] | select(.databaseId != ${{ github.run_id }}) | select(.status == \"queued\" or .status == \"in_progress\" or .status == \"waiting\" or .status == \"pending\" or .status == \"requested\")] | length")
           echo "Bekleyen/çalışan başka tur: $others"

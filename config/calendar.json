@@ -1,0 +1,682 @@
+{
+ "_aciklama": "Haber ajandası. d: gün, t: İstanbul saati (boş olabilir), cat: ekonomi | egitim | gun | siyaset | spor | diger, hot: öne çıkar, est: kurala göre tahmini tarih. Panelden eklenenler calendar-user.json içindedir.",
+ "events": [
+  {
+   "d": "2026-12-31",
+   "t": "",
+   "title": "Yılbaşı gecesi",
+   "cat": "gun",
+   "src": "Özel gün"
+  },
+  {
+   "d": "2027-01-01",
+   "t": "",
+   "title": "Yılbaşı tatili",
+   "cat": "gun",
+   "src": "Resmî tatil",
+   "hot": 1
+  },
+  {
+   "d": "2027-01-04",
+   "t": "",
+   "title": "Miraç Kandili",
+   "cat": "gun",
+   "src": "Diyanet dini günler takvimi"
+  },
+  {
+   "d": "2027-01-04",
+   "t": "10:00",
+   "title": "Aralık enflasyonu (TÜFE ve Yİ-ÜFE)",
+   "cat": "ekonomi",
+   "src": "TÜİK veri takvimi",
+   "hot": 1,
+   "note": "Memur-emekli zammı ve kira artış oranı da bu veriyle kesinleşir"
+  },
+  {
+   "d": "2027-01-10",
+   "t": "",
+   "title": "Çalışan Gazeteciler Günü",
+   "cat": "gun",
+   "src": "Özel gün"
+  },
+  {
+   "d": "2027-01-21",
+   "t": "14:00",
+   "title": "TCMB faiz kararı (1. PPK toplantısı)",
+   "cat": "ekonomi",
+   "src": "TCMB 2027 takvimi",
+   "hot": 1,
+   "note": "Karar saat 14.00’te açıklanır"
+  },
+  {
+   "d": "2027-01-22",
+   "t": "",
+   "title": "Berat Kandili",
+   "cat": "gun",
+   "src": "Diyanet dini günler takvimi"
+  },
+  {
+   "d": "2027-01-22",
+   "t": "",
+   "title": "Karne günü, birinci dönem bitiyor",
+   "cat": "egitim",
+   "src": "MEB çalışma takvimi",
+   "hot": 1
+  },
+  {
+   "d": "2027-01-25",
+   "t": "",
+   "title": "Yarıyıl tatili başlıyor",
+   "cat": "egitim",
+   "src": "MEB çalışma takvimi"
+  },
+  {
+   "d": "2027-01-27",
+   "t": "22:00",
+   "title": "Fed faiz kararı",
+   "cat": "ekonomi",
+   "src": "Federal Reserve takvimi"
+  },
+  {
+   "d": "2027-01-28",
+   "t": "14:00",
+   "title": "PPK toplantı özeti",
+   "cat": "ekonomi",
+   "src": "TCMB 2027 takvimi"
+  },
+  {
+   "d": "2027-02-03",
+   "t": "10:00",
+   "title": "Ocak enflasyonu (TÜFE ve Yİ-ÜFE)",
+   "cat": "ekonomi",
+   "src": "Kural: ayın 3’ü, hafta sonuysa ilk iş günü",
+   "hot": 1,
+   "est": 1,
+   "note": "Tarihi TÜİK takviminden teyit edin"
+  },
+  {
+   "d": "2027-02-04",
+   "t": "",
+   "title": "YKS başvuruları başlıyor",
+   "cat": "egitim",
+   "src": "ÖSYM 2027 takvimi"
+  },
+  {
+   "d": "2027-02-06",
+   "t": "",
+   "title": "6 Şubat depremlerinin 4. yıl dönümü (04.17)",
+   "cat": "gun",
+   "src": "Özel gün"
+  },
+  {
+   "d": "2027-02-08",
+   "t": "",
+   "title": "Ramazan başlangıcı",
+   "cat": "gun",
+   "src": "Diyanet dini günler takvimi",
+   "hot": 1
+  },
+  {
+   "d": "2027-02-08",
+   "t": "",
+   "title": "İkinci dönem başlıyor",
+   "cat": "egitim",
+   "src": "MEB çalışma takvimi",
+   "hot": 1
+  },
+  {
+   "d": "2027-02-11",
+   "t": "10:30",
+   "title": "TCMB Enflasyon Raporu",
+   "cat": "ekonomi",
+   "src": "TCMB 2027 takvimi",
+   "hot": 1,
+   "note": "Saati TCMB duyurusundan teyit edin"
+  },
+  {
+   "d": "2027-02-14",
+   "t": "",
+   "title": "Sevgililer Günü",
+   "cat": "gun",
+   "src": "Özel gün"
+  },
+  {
+   "d": "2027-03-02",
+   "t": "",
+   "title": "YKS başvuruları için son gün",
+   "cat": "egitim",
+   "src": "ÖSYM 2027 takvimi"
+  },
+  {
+   "d": "2027-03-03",
+   "t": "10:00",
+   "title": "Şubat enflasyonu (TÜFE ve Yİ-ÜFE)",
+   "cat": "ekonomi",
+   "src": "Kural: ayın 3’ü, hafta sonuysa ilk iş günü",
+   "hot": 1,
+   "est": 1,
+   "note": "Tarihi TÜİK takviminden teyit edin"
+  },
+  {
+   "d": "2027-03-05",
+   "t": "",
+   "title": "Kadir Gecesi",
+   "cat": "gun",
+   "src": "Diyanet dini günler takvimi",
+   "hot": 1
+  },
+  {
+   "d": "2027-03-08",
+   "t": "",
+   "title": "Ramazan Bayramı arifesi",
+   "cat": "gun",
+   "src": "Diyanet dini günler takvimi"
+  },
+  {
+   "d": "2027-03-08",
+   "t": "",
+   "title": "İkinci ara tatil başlıyor (12 Mart’a kadar)",
+   "cat": "egitim",
+   "src": "MEB çalışma takvimi"
+  },
+  {
+   "d": "2027-03-08",
+   "t": "",
+   "title": "Dünya Kadınlar Günü",
+   "cat": "gun",
+   "src": "Özel gün"
+  },
+  {
+   "d": "2027-03-09",
+   "t": "",
+   "title": "Ramazan Bayramı 1. gün",
+   "cat": "gun",
+   "src": "Diyanet dini günler takvimi",
+   "hot": 1
+  },
+  {
+   "d": "2027-03-14",
+   "t": "",
+   "title": "Tıp Bayramı",
+   "cat": "gun",
+   "src": "Özel gün"
+  },
+  {
+   "d": "2027-03-17",
+   "t": "21:00",
+   "title": "Fed faiz kararı",
+   "cat": "ekonomi",
+   "src": "Federal Reserve takvimi"
+  },
+  {
+   "d": "2027-03-18",
+   "t": "",
+   "title": "Çanakkale Zaferi ve Şehitleri Anma Günü",
+   "cat": "gun",
+   "src": "Özel gün"
+  },
+  {
+   "d": "2027-03-18",
+   "t": "14:00",
+   "title": "TCMB faiz kararı (2. PPK toplantısı)",
+   "cat": "ekonomi",
+   "src": "TCMB 2027 takvimi",
+   "hot": 1,
+   "note": "Karar saat 14.00’te açıklanır"
+  },
+  {
+   "d": "2027-03-21",
+   "t": "",
+   "title": "Nevruz",
+   "cat": "gun",
+   "src": "Özel gün"
+  },
+  {
+   "d": "2027-03-25",
+   "t": "14:00",
+   "title": "PPK toplantı özeti",
+   "cat": "ekonomi",
+   "src": "TCMB 2027 takvimi"
+  },
+  {
+   "d": "2027-04-05",
+   "t": "10:00",
+   "title": "Mart enflasyonu (TÜFE ve Yİ-ÜFE)",
+   "cat": "ekonomi",
+   "src": "Kural: ayın 3’ü, hafta sonuysa ilk iş günü",
+   "hot": 1,
+   "est": 1,
+   "note": "Tarihi TÜİK takviminden teyit edin"
+  },
+  {
+   "d": "2027-04-22",
+   "t": "14:00",
+   "title": "TCMB faiz kararı (3. PPK toplantısı)",
+   "cat": "ekonomi",
+   "src": "TCMB 2027 takvimi",
+   "hot": 1,
+   "note": "Karar saat 14.00’te açıklanır"
+  },
+  {
+   "d": "2027-04-23",
+   "t": "",
+   "title": "Ulusal Egemenlik ve Çocuk Bayramı",
+   "cat": "gun",
+   "src": "Resmî tatil",
+   "hot": 1
+  },
+  {
+   "d": "2027-04-28",
+   "t": "21:00",
+   "title": "Fed faiz kararı",
+   "cat": "ekonomi",
+   "src": "Federal Reserve takvimi"
+  },
+  {
+   "d": "2027-04-29",
+   "t": "14:00",
+   "title": "PPK toplantı özeti",
+   "cat": "ekonomi",
+   "src": "TCMB 2027 takvimi"
+  },
+  {
+   "d": "2027-05-01",
+   "t": "",
+   "title": "Emek ve Dayanışma Günü",
+   "cat": "gun",
+   "src": "Resmî tatil",
+   "hot": 1
+  },
+  {
+   "d": "2027-05-03",
+   "t": "",
+   "title": "Dünya Basın Özgürlüğü Günü",
+   "cat": "gun",
+   "src": "Özel gün"
+  },
+  {
+   "d": "2027-05-03",
+   "t": "10:00",
+   "title": "Nisan enflasyonu (TÜFE ve Yİ-ÜFE)",
+   "cat": "ekonomi",
+   "src": "Kural: ayın 3’ü, hafta sonuysa ilk iş günü",
+   "hot": 1,
+   "est": 1,
+   "note": "Tarihi TÜİK takviminden teyit edin"
+  },
+  {
+   "d": "2027-05-09",
+   "t": "",
+   "title": "Anneler Günü",
+   "cat": "gun",
+   "src": "Özel gün"
+  },
+  {
+   "d": "2027-05-13",
+   "t": "10:30",
+   "title": "TCMB Enflasyon Raporu",
+   "cat": "ekonomi",
+   "src": "TCMB 2027 takvimi",
+   "hot": 1,
+   "note": "Saati TCMB duyurusundan teyit edin"
+  },
+  {
+   "d": "2027-05-15",
+   "t": "",
+   "title": "Kurban Bayramı arifesi",
+   "cat": "gun",
+   "src": "Diyanet dini günler takvimi"
+  },
+  {
+   "d": "2027-05-16",
+   "t": "",
+   "title": "Kurban Bayramı 1. gün",
+   "cat": "gun",
+   "src": "Diyanet dini günler takvimi",
+   "hot": 1
+  },
+  {
+   "d": "2027-05-19",
+   "t": "",
+   "title": "Atatürk’ü Anma, Gençlik ve Spor Bayramı",
+   "cat": "gun",
+   "src": "Resmî tatil",
+   "hot": 1
+  },
+  {
+   "d": "2027-05-28",
+   "t": "",
+   "title": "TCMB Finansal İstikrar Raporu",
+   "cat": "ekonomi",
+   "src": "TCMB 2027 takvimi"
+  },
+  {
+   "d": "2027-06-03",
+   "t": "10:00",
+   "title": "Mayıs enflasyonu (TÜFE ve Yİ-ÜFE)",
+   "cat": "ekonomi",
+   "src": "Kural: ayın 3’ü, hafta sonuysa ilk iş günü",
+   "hot": 1,
+   "est": 1,
+   "note": "Tarihi TÜİK takviminden teyit edin"
+  },
+  {
+   "d": "2027-06-05",
+   "t": "",
+   "title": "Dünya Çevre Günü",
+   "cat": "gun",
+   "src": "Özel gün"
+  },
+  {
+   "d": "2027-06-06",
+   "t": "",
+   "title": "Hicri yılbaşı (1449)",
+   "cat": "gun",
+   "src": "Diyanet dini günler takvimi"
+  },
+  {
+   "d": "2027-06-09",
+   "t": "21:00",
+   "title": "Fed faiz kararı",
+   "cat": "ekonomi",
+   "src": "Federal Reserve takvimi"
+  },
+  {
+   "d": "2027-06-10",
+   "t": "14:00",
+   "title": "TCMB faiz kararı (4. PPK toplantısı)",
+   "cat": "ekonomi",
+   "src": "TCMB 2027 takvimi",
+   "hot": 1,
+   "note": "Karar saat 14.00’te açıklanır"
+  },
+  {
+   "d": "2027-06-15",
+   "t": "",
+   "title": "Aşure Günü",
+   "cat": "gun",
+   "src": "Diyanet dini günler takvimi"
+  },
+  {
+   "d": "2027-06-17",
+   "t": "14:00",
+   "title": "PPK toplantı özeti",
+   "cat": "ekonomi",
+   "src": "TCMB 2027 takvimi"
+  },
+  {
+   "d": "2027-06-19",
+   "t": "",
+   "title": "YKS 1. oturum: TYT",
+   "cat": "egitim",
+   "src": "ÖSYM 2027 takvimi",
+   "hot": 1
+  },
+  {
+   "d": "2027-06-20",
+   "t": "",
+   "title": "YKS: AYT ve YDT",
+   "cat": "egitim",
+   "src": "ÖSYM 2027 takvimi",
+   "hot": 1
+  },
+  {
+   "d": "2027-06-20",
+   "t": "",
+   "title": "Babalar Günü",
+   "cat": "gun",
+   "src": "Özel gün"
+  },
+  {
+   "d": "2027-06-25",
+   "t": "",
+   "title": "Okullar kapanıyor, yaz tatili",
+   "cat": "egitim",
+   "src": "MEB çalışma takvimi",
+   "hot": 1
+  },
+  {
+   "d": "2027-07-05",
+   "t": "10:00",
+   "title": "Haziran enflasyonu (TÜFE ve Yİ-ÜFE)",
+   "cat": "ekonomi",
+   "src": "Kural: ayın 3’ü, hafta sonuysa ilk iş günü",
+   "hot": 1,
+   "est": 1,
+   "note": "Tarihi TÜİK takviminden teyit edin"
+  },
+  {
+   "d": "2027-07-15",
+   "t": "",
+   "title": "Demokrasi ve Millî Birlik Günü",
+   "cat": "gun",
+   "src": "Resmî tatil",
+   "hot": 1
+  },
+  {
+   "d": "2027-07-18",
+   "t": "",
+   "title": "DGS",
+   "cat": "egitim",
+   "src": "ÖSYM 2027 takvimi"
+  },
+  {
+   "d": "2027-07-21",
+   "t": "",
+   "title": "YKS sonuçları",
+   "cat": "egitim",
+   "src": "ÖSYM 2027 takvimi",
+   "hot": 1
+  },
+  {
+   "d": "2027-07-22",
+   "t": "14:00",
+   "title": "TCMB faiz kararı (5. PPK toplantısı)",
+   "cat": "ekonomi",
+   "src": "TCMB 2027 takvimi",
+   "hot": 1,
+   "note": "Karar saat 14.00’te açıklanır"
+  },
+  {
+   "d": "2027-07-28",
+   "t": "21:00",
+   "title": "Fed faiz kararı",
+   "cat": "ekonomi",
+   "src": "Federal Reserve takvimi"
+  },
+  {
+   "d": "2027-08-03",
+   "t": "10:00",
+   "title": "Temmuz enflasyonu (TÜFE ve Yİ-ÜFE)",
+   "cat": "ekonomi",
+   "src": "Kural: ayın 3’ü, hafta sonuysa ilk iş günü",
+   "hot": 1,
+   "est": 1,
+   "note": "Tarihi TÜİK takviminden teyit edin"
+  },
+  {
+   "d": "2027-08-13",
+   "t": "",
+   "title": "Mevlid Kandili",
+   "cat": "gun",
+   "src": "Diyanet dini günler takvimi"
+  },
+  {
+   "d": "2027-08-17",
+   "t": "",
+   "title": "17 Ağustos depreminin yıl dönümü (03.02)",
+   "cat": "gun",
+   "src": "Özel gün"
+  },
+  {
+   "d": "2027-08-30",
+   "t": "",
+   "title": "Zafer Bayramı",
+   "cat": "gun",
+   "src": "Resmî tatil",
+   "hot": 1
+  },
+  {
+   "d": "2027-09-03",
+   "t": "10:00",
+   "title": "Ağustos enflasyonu (TÜFE ve Yİ-ÜFE)",
+   "cat": "ekonomi",
+   "src": "Kural: ayın 3’ü, hafta sonuysa ilk iş günü",
+   "hot": 1,
+   "est": 1,
+   "note": "Tarihi TÜİK takviminden teyit edin"
+  },
+  {
+   "d": "2027-09-09",
+   "t": "",
+   "title": "İzmir’in kurtuluşu",
+   "cat": "gun",
+   "src": "Özel gün"
+  },
+  {
+   "d": "2027-09-12",
+   "t": "",
+   "title": "KPSS Lisans: Genel Yetenek-Genel Kültür",
+   "cat": "egitim",
+   "src": "ÖSYM 2027 takvimi",
+   "hot": 1
+  },
+  {
+   "d": "2027-09-15",
+   "t": "21:00",
+   "title": "Fed faiz kararı",
+   "cat": "ekonomi",
+   "src": "Federal Reserve takvimi"
+  },
+  {
+   "d": "2027-09-16",
+   "t": "14:00",
+   "title": "TCMB faiz kararı (6. PPK toplantısı)",
+   "cat": "ekonomi",
+   "src": "TCMB 2027 takvimi",
+   "hot": 1,
+   "note": "Karar saat 14.00’te açıklanır"
+  },
+  {
+   "d": "2027-10-04",
+   "t": "10:00",
+   "title": "Eylül enflasyonu (TÜFE ve Yİ-ÜFE)",
+   "cat": "ekonomi",
+   "src": "Kural: ayın 3’ü, hafta sonuysa ilk iş günü",
+   "hot": 1,
+   "est": 1,
+   "note": "Tarihi TÜİK takviminden teyit edin"
+  },
+  {
+   "d": "2027-10-06",
+   "t": "",
+   "title": "İstanbul’un kurtuluşu",
+   "cat": "gun",
+   "src": "Özel gün"
+  },
+  {
+   "d": "2027-10-21",
+   "t": "14:00",
+   "title": "TCMB faiz kararı (7. PPK toplantısı)",
+   "cat": "ekonomi",
+   "src": "TCMB 2027 takvimi",
+   "hot": 1,
+   "note": "Karar saat 14.00’te açıklanır"
+  },
+  {
+   "d": "2027-10-27",
+   "t": "21:00",
+   "title": "Fed faiz kararı",
+   "cat": "ekonomi",
+   "src": "Federal Reserve takvimi"
+  },
+  {
+   "d": "2027-10-29",
+   "t": "",
+   "title": "Cumhuriyet Bayramı",
+   "cat": "gun",
+   "src": "Resmî tatil",
+   "hot": 1
+  },
+  {
+   "d": "2027-11-03",
+   "t": "10:00",
+   "title": "Ekim enflasyonu (TÜFE ve Yİ-ÜFE)",
+   "cat": "ekonomi",
+   "src": "Kural: ayın 3’ü, hafta sonuysa ilk iş günü",
+   "hot": 1,
+   "est": 1,
+   "note": "Tarihi TÜİK takviminden teyit edin"
+  },
+  {
+   "d": "2027-11-10",
+   "t": "",
+   "title": "Atatürk’ü anma (09.05)",
+   "cat": "gun",
+   "src": "Özel gün"
+  },
+  {
+   "d": "2027-11-17",
+   "t": "22:00",
+   "title": "Fed faiz kararı",
+   "cat": "ekonomi",
+   "src": "Federal Reserve takvimi"
+  },
+  {
+   "d": "2027-11-24",
+   "t": "",
+   "title": "Öğretmenler Günü",
+   "cat": "gun",
+   "src": "Özel gün"
+  },
+  {
+   "d": "2027-12-02",
+   "t": "",
+   "title": "Regaib Kandili",
+   "cat": "gun",
+   "src": "Diyanet dini günler takvimi"
+  },
+  {
+   "d": "2027-12-03",
+   "t": "",
+   "title": "Dünya Engelliler Günü",
+   "cat": "gun",
+   "src": "Özel gün"
+  },
+  {
+   "d": "2027-12-03",
+   "t": "10:00",
+   "title": "Kasım enflasyonu (TÜFE ve Yİ-ÜFE)",
+   "cat": "ekonomi",
+   "src": "Kural: ayın 3’ü, hafta sonuysa ilk iş günü",
+   "hot": 1,
+   "est": 1,
+   "note": "Tarihi TÜİK takviminden teyit edin"
+  },
+  {
+   "d": "2027-12-16",
+   "t": "14:00",
+   "title": "TCMB faiz kararı (8. PPK toplantısı)",
+   "cat": "ekonomi",
+   "src": "TCMB 2027 takvimi",
+   "hot": 1,
+   "note": "Karar saat 14.00’te açıklanır"
+  },
+  {
+   "d": "2027-12-24",
+   "t": "",
+   "title": "Miraç Kandili",
+   "cat": "gun",
+   "src": "Diyanet dini günler takvimi"
+  }
+ ],
+ "weekly": [
+  {
+   "wd": 4,
+   "t": "14:30",
+   "title": "TCMB haftalık para ve banka istatistikleri (rezervler, mevduat, kredi)",
+   "cat": "ekonomi",
+   "src": "TCMB haftalık veri"
+  }
+ ]
+}

@@ -75,7 +75,8 @@
       "url": "https://www.tccb.gov.tr/",
       "include": "^/(haberler|basin-aciklamalari|cumhurbaskanligi-sozculugunden|aciklamalar)/\\d+/\\d+",
       "cat": "devlet",
-      "pri": 2
+      "pri": 1,
+      "fast": true
     },
     {
       "id": "iletisim",
@@ -84,7 +85,8 @@
       "url": "https://www.iletisim.gov.tr/turkce",
       "include": "^/turkce/(haberler|duyurular)/detay/",
       "cat": "devlet",
-      "pri": 1
+      "pri": 1,
+      "fast": true
     },
     {
       "id": "dmm",
@@ -139,7 +141,8 @@
       "type": "linkwatch",
       "url": "https://www.icisleri.gov.tr/",
       "cat": "yargi",
-      "pri": 1
+      "pri": 1,
+      "fast": true
     },
     {
       "id": "adalet",
@@ -148,7 +151,8 @@
       "url": "https://www.adalet.gov.tr/",
       "include": "^/[a-z0-9-]{25,}$",
       "cat": "yargi",
-      "pri": 1
+      "pri": 1,
+      "fast": true
     },
     {
       "id": "saglik",
@@ -157,7 +161,8 @@
       "url": "https://www.saglik.gov.tr/",
       "include": "^/TR-\\d+/",
       "cat": "saglik",
-      "pri": 1
+      "pri": 1,
+      "fast": true
     },
     {
       "id": "meb",
@@ -254,7 +259,8 @@
       "type": "rss",
       "url": "https://www.mfa.gov.tr/tr.rss.mfa?3fc6582e-a37b-40d1-847a-6914dc12fb60",
       "cat": "dis",
-      "pri": 2
+      "pri": 2,
+      "fast": true
     },
     {
       "id": "mfa-duyuru",
@@ -313,7 +319,8 @@
       "type": "rss",
       "url": "https://www.tcmb.gov.tr/wps/wcm/connect/TR/TCMB+TR/Bottom+Menu/Diger/RSS/Basin+Duyurulari",
       "cat": "ekonomi",
-      "pri": 2
+      "pri": 2,
+      "fast": true
     },
     {
       "id": "tcmb-ppk",
@@ -321,7 +328,8 @@
       "type": "rss",
       "url": "https://www.tcmb.gov.tr/wps/wcm/connect/TR/TCMB+TR/Bottom+Menu/Diger/RSS/PPK+Kararlari",
       "cat": "ekonomi",
-      "pri": 2
+      "pri": 2,
+      "fast": true
     },
     {
       "id": "tcmb-baskan",
@@ -395,7 +403,8 @@
       "type": "kap",
       "url": "https://www.kap.org.tr/",
       "cat": "borsa",
-      "pri": 0
+      "pri": 0,
+      "fast": true
     },
     {
       "id": "borsaistanbul",
@@ -621,7 +630,8 @@
       "type": "linkwatch",
       "url": "https://www.afad.gov.tr/",
       "cat": "afet",
-      "pri": 1
+      "pri": 1,
+      "fast": true
     },
     {
       "id": "kizilay",
@@ -1082,7 +1092,8 @@
       "cat": "trend",
       "pri": 0,
       "importantTraffic": 20000,
-      "urgentTraffic": 100000
+      "urgentTraffic": 100000,
+      "fast": true
     },
     {
       "id": "xtrends",
@@ -1091,7 +1102,8 @@
       "url": "https://trends24.in/turkey/",
       "cat": "trend",
       "pri": 0,
-      "enterTop": 10
+      "enterTop": 10,
+      "fast": true
     },
     {
       "id": "wiki",
@@ -1143,8 +1155,9 @@
       "pri": 0,
       "group": "ajans",
       "boost": false,
-      "breaking": "son dakika|sondakika|flaş|flas|breaking|urgent|ac[iı]l",
-      "note": "AA'nın güncel haber akışı (AA ayrıca 'son dakika' etiketli akış yayımlamıyor)"
+      "breaking": "(?<![\\p{L}])(son ?dak[iİ]ka|flaş|ac[iİ]l)(?![\\p{L}])",
+      "note": "AA'nın güncel haber akışı (AA ayrıca 'son dakika' etiketli akış yayımlamıyor)",
+      "fast": true
     },
     {
       "id": "ajans-dha",
@@ -1156,8 +1169,9 @@
       "pri": 0,
       "group": "ajans",
       "boost": false,
-      "breaking": "son dakika|sondakika|flaş|flas|breaking|urgent|ac[iı]l",
-      "note": "DHA son dakika sayfası"
+      "breaking": "(?<![\\p{L}])(son ?dak[iİ]ka|flaş|ac[iİ]l)(?![\\p{L}])",
+      "note": "DHA son dakika sayfası",
+      "fast": true
     },
     {
       "id": "ajans-iha",
@@ -1168,8 +1182,9 @@
       "pri": 0,
       "group": "ajans",
       "boost": false,
-      "breaking": "son dakika|sondakika|flaş|flas|breaking|urgent|ac[iı]l",
-      "note": "İHA sitesi RSS sunmadığı için Google Haberler üzerinden"
+      "breaking": "(?<![\\p{L}])(son ?dak[iİ]ka|flaş|ac[iİ]l)(?![\\p{L}])",
+      "note": "İHA sitesi RSS sunmadığı için Google Haberler üzerinden",
+      "keyByTitle": true
     },
     {
       "id": "ajans-reuters",
@@ -1180,21 +1195,25 @@
       "pri": 0,
       "group": "ajans",
       "boost": false,
-      "breaking": "breaking|exclusive|urgent|flash",
-      "note": "Reuters 2020'den beri RSS sunmuyor; Google Haberler üzerinden"
+      "breaking": "\\b(breaking|exclusive|urgent|flash)\\b(?!views)",
+      "note": "Reuters 2020'den beri RSS sunmuyor; Google Haberler üzerinden",
+      "keyByTitle": true,
+      "exclude": "Stock Price|Latest News$|^Reuters |Company Profile|\\| Reuters$|Breakingviews"
     },
     {
       "id": "ajans-afp",
       "name": "AFP",
       "type": "gnews",
-      "url": "https://news.google.com/rss/search?q=%22(AFP)%22+when:2h&hl=en-US&gl=US&ceid=US:en",
+      "url": "https://news.google.com/rss/search?q=site:afp.com+OR+(%22(AFP)%22+site:france24.com)+when:3h&hl=en-US&gl=US&ceid=US:en",
       "cat": "ajans",
       "pri": 0,
       "group": "ajans",
       "boost": false,
-      "breaking": "breaking|urgent|flash",
+      "breaking": "\\b(breaking|exclusive|urgent|flash)\\b(?!views)",
       "showPublisher": true,
-      "note": "AFP herkese açık akış sunmuyor; AFP imzalı haberler Google Haberler üzerinden (yayıncı özet satırında)"
+      "note": "AFP herkese açık akış sunmuyor; afp.com ve AFP metinlerini aynen yayımlayan France 24 kayıtları Google Haberler üzerinden",
+      "sourceInclude": "^(AFP|France 24|Barron|RFI)",
+      "keyByTitle": true
     }
   ]
 }

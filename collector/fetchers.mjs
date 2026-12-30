@@ -8,6 +8,7 @@ const DEFAULT_EXCLUDE = /(\/|^)(iletisim|hakkimizda|hakkinda|kvkk|kisisel-veri|c
 
 function textOf($, el) {
   const $el = $(el);
+  $el.find('br, p, div, span, time, h1, h2, h3, h4, h5, li').after(' '); // bitişik kutulardaki metinler birbirine yapışmasın
   return clean($el.text()) || clean($el.attr('title')) || clean($el.find('img').attr('alt'));
 }
 
@@ -58,6 +59,15 @@ export async function linkwatch(src, ctx) {
       const near = clean($(a).parent().text()).slice(0, 300);
       d = parseDate(near.match(/\d{1,2}[./]\d{1,2}[./]\d{4}|\d{1,2}\s+(?:Ocak|Şubat|Mart|Nisan|Mayıs|Haziran|Temmuz|Ağustos|Eylül|Ekim|Kasım|Aralık)\s+\d{4}/i)?.[0]);
     }
+    const hm = t.match(/^([01]?\d|2[0-3])[:.]([0-5]\d)\s*(?=\p{Lu}|["“'‘\d])/u);
+    if (hm) {
+      t = t.slice(hm[0].length).trim();
+      if (!d) {
+        const now = new Date(); const ist = new Date(now.getTime() + 3 * 3600e3);
+        d = new Date(Date.UTC(ist.getUTCFullYear(), ist.getUTCMonth(), ist.getUTCDate(), +hm[1] - 3, +hm[2]));
+        if (d - now > 10 * 60e3) d = new Date(d.getTime() - 86400e3);
+      }
+    }
     const title = tidyTitle(stripDates(t));
     if (!title || title.length < Math.min(minLen, 12)) return;
     const key = u.href;
@@ -95,6 +105,7 @@ export async function gnews(src) {
   const $ = cheerio.load(text, { xmlMode: true });
   const srcInc = src.sourceInclude ? new RegExp(src.sourceInclude, 'i') : null;
   const titleInc = src.include ? new RegExp(src.include, 'i') : null;
+  const titleExc = src.exclude ? new RegExp(src.exclude, 'i') : null;
   const seen = new Set();
   const items = [];
   $('item').each((_, el) => {
@@ -105,12 +116,12 @@ export async function gnews(src) {
     const pubRe = publisher ? new RegExp(`\\s*[-–—|·]?\\s*${publisher.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*$`, 'i') : null;
     if (pubRe && pubRe.test(title)) title = title.replace(pubRe, '').trim();
     else if (!publisher && src.stripSuffix !== false) title = title.replace(/\s+-\s+[^-]{2,40}$/, '').trim();
-    if (!title || (titleInc && !titleInc.test(title))) return;
+    if (!title || !/\s/.test(title) || (titleInc && !titleInc.test(title)) || (titleExc && titleExc.test(title))) return;
     const k = norm(title).slice(0, 90);
     if (seen.has(k)) return;
     seen.add(k);
     const link = clean($e.children('link').first().text());
-    items.push({ key: clean($e.children('guid').first().text()) || link, title: truncate(title, 300), url: link, t: parseDate($e.children('pubDate').first().text()), summary: publisher && src.showPublisher ? publisher : '' });
+    items.push({ key: src.keyByTitle ? 't:' + k : clean($e.children('guid').first().text()) || link, title: truncate(title, 300), url: link, t: parseDate($e.children('pubDate').first().text()), summary: publisher && src.showPublisher ? publisher : '' });
   });
   return { items: items.slice(0, src.max ?? 60) };
 }
@@ -259,7 +270,7 @@ const WX = { snow: 'Kar', rain: 'Kuvvetli yağış', thunderstorm: 'Gök gürül
 const LEVEL = { red: ['Kırmızı', 2], orange: ['Turuncu', 1], yellow: ['Sarı', 0] };
 export async function mgm() {
   const headers = { origin: 'https://www.mgm.gov.tr', referer: 'https://www.mgm.gov.tr/' };
-  const items = [];
+  const items = [], warns = [];
   for (const day of ['today', 'tomorrow']) {
     const rows = await fetchJSON(`https://servis.mgm.gov.tr/web/meteoalarm/${day}`, { headers });
     for (const a of rows) {
@@ -269,6 +280,7 @@ export async function mgm() {
         const provs = [...new Set(towns.map((c) => PLATES[Math.floor(c / 100) % 100]).filter(Boolean))];
         const kinds = (a.weather?.[lvl] || []).map((w) => WX[w] || w).join(', ') || 'Hava olayı';
         const [lname, pri] = LEVEL[lvl];
+        warns.push({ lvl, plates: [...new Set(towns.map((c) => Math.floor(c / 100) % 100))].filter((x) => PLATES[x]), kinds, from: a.begin, to: a.end });
         const when = `${new Date(a.begin).toLocaleString('tr-TR', { timeZone: 'Europe/Istanbul', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })} – ${new Date(a.end).toLocaleString('tr-TR', { timeZone: 'Europe/Istanbul', hour: '2-digit', minute: '2-digit' })}`;
         items.push({
           key: `${a._id}:${lvl}`,
@@ -281,7 +293,7 @@ export async function mgm() {
       }
     }
   }
-  return { items };
+  return { items, trends: warns };
 }
 
 // ---------------------------------------------------------------- Google Trendler

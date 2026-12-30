@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Haber Atlası toplayıcısı: kaynakları tarar, yeni öğeleri bulur, JSON üretir, bildirim yollar.
-// Kullanım: node collector/collect.mjs [--dry] [--no-notify] [--only=id1,id2]
+// Kullanım: node collector/collect.mjs [--fast] [--dry] [--no-notify] [--only=id1,id2]
+//   --fast: yalnızca hızlı değişen kaynaklar (sources.json içinde "fast": true); tam tur aralarında ~2-3 dakikada bir çalışır.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -9,12 +10,14 @@ import { errMsg } from './http.mjs';
 import { hash, makeMatcher, istanbulDay, pool } from './util.mjs';
 import { sendNotifications, sendShiftDigest, shiftSlot } from './notify.mjs';
 import { syncStatuses } from './status.mjs';
+import { fetchOwn, fetchMarkets } from './extras.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DATA = path.resolve(process.env.DATA_DIR || path.join(ROOT, 'data'));
 const PUB = path.join(DATA, 'public');
 const args = new Set(process.argv.slice(2));
 const DRY = args.has('--dry');
+const FAST = args.has('--fast');
 const NO_NOTIFY = DRY || args.has('--no-notify');
 const ONLY = [...args].find((a) => a.startsWith('--only='))?.slice(7).split(',');
 
@@ -49,8 +52,9 @@ const urgentMatch = makeMatcher(settings.priority?.urgent);
 const importantMatch = makeMatcher(settings.priority?.important);
 const BOOSTABLE = new Set(['gnews', 'rss', 'linkwatch', 'kap', 'resmigazete', 'youtube', 'telegram', 'tuik', 'xsyndication']);
 
-const sources = cfg.sources.filter((s) => s.enabled !== false && FETCHERS[s.type] && (!ONLY || ONLY.includes(s.id)));
-console.log(`▶ ${sources.length} kaynak taranıyor (${DRY ? 'deneme' : 'canlı'})…`);
+const sources = cfg.sources.filter((s) => s.enabled !== false && FETCHERS[s.type] && (!ONLY || ONLY.includes(s.id)) && (!FAST || s.fast));
+console.log(`▶ ${sources.length} kaynak taranıyor (${FAST ? 'hızlı tur' : 'tam tur'}${DRY ? ', deneme' : ''})…`);
+const urgentSkip = settings.priority?.urgentExclude ? new RegExp(settings.priority.urgentExclude, 'i') : null;
 
 async function runOne(src) {
   const sstate = (state.sources[src.id] ??= { seen: [], baselined: false });
@@ -130,11 +134,12 @@ for (const { src, sstate, r, err, ms } of results) {
     const text = `${i.title} ${i.summary || ''}`;
     // Ajans akışları gibi yoğun kaynaklarda (boost: false) anahtar kelime yükseltmesi yapılmaz; yalnızca
     // başlıkta "son dakika / flaş / breaking" gibi işaret varsa "önemli" olur. Böylece acil sekmesi ve bildirimler dolmaz.
-    if (src.breaking && new RegExp(src.breaking, 'i').test(i.title)) p = Math.max(p, 1);
+    if (src.breaking && new RegExp(src.breaking, 'iu').test(i.title)) p = Math.max(p, 1);
     else if (BOOSTABLE.has(src.type) && src.boost !== false && !i.low) {
-      if (urgentMatch(i.title)) p = 2;
+      if (urgentMatch(i.title)) p = urgentSkip?.test(i.title) ? Math.max(p, 1) : 2;
       else if (importantMatch(text)) p = Math.max(p, 1);
     }
+    if (src.cat === 'trend') p = Math.min(p, 1); // yükselen arama tek başına "acil" değildir
     const f = now.toISOString();
     const tValid = i.t && !isNaN(i.t) && i.t <= new Date(now.getTime() + 5 * 60e3) && now - i.t < keepMs;
     fresh.push({
@@ -158,10 +163,18 @@ for (const { src, sstate, r, err, ms } of results) {
 // Birleştir
 const known = new Set(latest.items.map((i) => i.id));
 const added = fresh.filter((i) => !known.has(i.id));
+// Ajanslar günde yüzlerce kayıt üretiyor; resmî kayıtları listeden itmesin diye daha kısa süre tutulur.
+const SRCMAP = Object.fromEntries(cfg.sources.map((s) => [s.id, s]));
+const keepFor = (i) => (settings.keepHoursByGroup?.[SRCMAP[i.s]?.group] ?? settings.keepHoursInLatest ?? 72) * 3600e3;
+const pubOk = (i) => { const s = SRCMAP[i.s]; return !s?.sourceInclude || !i.sum || new RegExp(s.sourceInclude, 'i').test(i.sum); };
 const merged = [...added, ...latest.items]
-  .filter((i) => now - new Date(i.ts) < keepMs)
+  .filter((i) => now - new Date(i.ts) < keepFor(i) && pubOk(i))
   .sort((a, b) => b.ts.localeCompare(a.ts))
   .slice(0, settings.maxItemsInLatest ?? 4000);
+// Eski kayıtlarda başlığa yapışık kalan saat ("09:41Yılbaşı…") temizlenir
+for (const i of merged) if (i.p === 2 && (i.c === 'trend' || urgentSkip?.test(i.title) || (SRCMAP[i.s] && (SRCMAP[i.s].pri || 0) < 2 && !urgentMatch(i.title)))) i.p = 1; // eski kayıtlarda gereksiz "acil"
+for (const i of merged) { const b = SRCMAP[i.s]?.breaking; if (b && i.p === 1 && !new RegExp(b, 'iu').test(i.title)) i.p = 0; }
+for (const i of merged) i.title = i.title.replace(/^([01]?\d|2[0-3]):[0-5]\d(?=[\p{L}"'“‘])/u, '');
 
 console.log(`■ ${added.length} yeni öğe · akışta toplam ${merged.length}`);
 
@@ -185,8 +198,15 @@ if (!DRY) {
   }
   writeJSON(idxPath, index);
 
-  writeJSON(path.join(PUB, 'latest.json'), { generated: now.toISOString(), items: merged, trends, health });
-  writeJSON(path.join(PUB, 'meta.json'), { generated: now.toISOString(), count: merged.length, added: added.length, top: merged[0]?.id || null });
+  const markets = await fetchMarkets(readJSON(path.join(PUB, 'live.json'), {}).markets);
+  const ownPath = path.join(PUB, 'own.json');
+  const own = settings.ownSites?.length ? await fetchOwn(settings.ownSites, readJSON(ownPath, {}), now) : null;
+  if (own) writeJSON(ownPath, own);
+  writeJSON(path.join(PUB, 'latest.json'), { generated: now.toISOString(), items: merged, trends, health, markets });
+  // Panelin sık okuduğu küçük dosya: son saatlerde ilk kez görülenler. Panel büyük listeyi yalnızca açılışta indirir.
+  const liveSince = new Date(now - 4 * 3600e3).toISOString();
+  writeJSON(path.join(PUB, 'live.json'), { generated: now.toISOString(), since: liveSince, items: merged.filter((i) => i.f >= liveSince).slice(0, 600), trends, health, markets });
+  writeJSON(path.join(PUB, 'meta.json'), { generated: now.toISOString(), count: merged.length, added: added.length, top: merged[0]?.id || null, lane: FAST ? 'fast' : 'full' });
   writeJSON(path.join(PUB, 'config.json'), {
     siteTitle: settings.siteTitle,
     categories: cfg.categories,
@@ -195,11 +215,18 @@ if (!DRY) {
     accounts: accounts.groups || [],
     workflow: 'collect.yml',
     keepHours: settings.keepHoursInLatest ?? 72,
+    ownSites: (settings.ownSites || []).map(({ id, name, short, lang, home }) => ({ id, name, short, lang, home })),
     repo: process.env.GITHUB_REPOSITORY || null,
   }, true);
 
+  // Haber ajandası: hazır takvim + panelden eklenenler (son 3 günden eskiler gönderilmez)
+  const cal = readJSON(path.join(ROOT, 'config/calendar.json'), { events: [], weekly: [] });
+  const calU = readJSON(path.join(ROOT, 'config/calendar-user.json'), { events: [] });
+  const calFrom = istanbulDay(new Date(now - 3 * 86400e3));
+  writeJSON(path.join(PUB, 'calendar.json'), { events: [...cal.events, ...(calU.events || []).map((e) => ({ ...e, user: true }))].filter((e) => e.d >= calFrom), weekly: cal.weekly || [] });
+
   const firstRun = !state.runs;
-  state.runs = (state.runs || 0) + 1;
+  if (!FAST) state.runs = (state.runs || 0) + 1;
   state.lastRun = now.toISOString();
   if (!NO_NOTIFY && !firstRun && added.length) {
     try { await sendNotifications(added, { settings, sources: cfg.sources }); } catch (e) { console.log('  ! bildirim hatası:', errMsg(e)); }
