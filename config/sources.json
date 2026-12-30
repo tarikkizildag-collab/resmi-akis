@@ -76,7 +76,8 @@
       "include": "^/(haberler|basin-aciklamalari|cumhurbaskanligi-sozculugunden|aciklamalar)/\\d+/\\d+",
       "cat": "devlet",
       "pri": 1,
-      "fast": true
+      "fast": true,
+      "turbo": true
     },
     {
       "id": "iletisim",
@@ -86,7 +87,8 @@
       "include": "^/turkce/(haberler|duyurular)/detay/",
       "cat": "devlet",
       "pri": 1,
-      "fast": true
+      "fast": true,
+      "turbo": true
     },
     {
       "id": "dmm",
@@ -404,7 +406,8 @@
       "url": "https://www.kap.org.tr/",
       "cat": "borsa",
       "pri": 0,
-      "fast": true
+      "fast": true,
+      "turbo": true
     },
     {
       "id": "borsaistanbul",
@@ -1157,7 +1160,14 @@
       "boost": false,
       "breaking": "(?<![\\p{L}])(son ?dak[iİ]ka|flaş|ac[iİ]l)(?![\\p{L}])",
       "note": "AA'nın güncel haber akışı (AA ayrıca 'son dakika' etiketli akış yayımlamıyor)",
-      "fast": true
+      "fast": true,
+      "turbo": true,
+      "urls": [
+        "https://www.aa.com.tr/tr/rss/default?cat=dunya",
+        "https://www.aa.com.tr/tr/rss/default?cat=ekonomi",
+        "https://www.aa.com.tr/tr/rss/default?cat=politika",
+        "https://www.aa.com.tr/tr/rss/default?cat=spor"
+      ]
     },
     {
       "id": "ajans-dha",
@@ -1171,7 +1181,8 @@
       "boost": false,
       "breaking": "(?<![\\p{L}])(son ?dak[iİ]ka|flaş|ac[iİ]l)(?![\\p{L}])",
       "note": "DHA son dakika sayfası",
-      "fast": true
+      "fast": true,
+      "turbo": true
     },
     {
       "id": "ajans-iha",

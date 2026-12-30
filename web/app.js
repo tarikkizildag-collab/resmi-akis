@@ -1,5 +1,5 @@
 /* Haber Atlası — istemci çekirdeği (v3): veri, akış, durumlar, ayarlar. Canlı katman ve sayfalar: desk.js
-   Veri: config.json, latest.json (açılış), live.json (sık okunan küçük dosya), own.json, calendar.json, archive/*.json */
+   Veri dosyaları şifrelidir (auth.js açar): latest (açılış), live (yeni kayıtlar), config, own, calendar, archive/<gün> */
 window.HA = window.HA || { pages: {} };
 {
   const HA = window.HA;
@@ -33,7 +33,7 @@ window.HA = window.HA || { pages: {} };
     notif: LS.get('notif', { enabled: false, sound: true, minPri: 1, views: ['all'] }),
     team: LS.get('team', []), theme: LS.get('theme', ''),
     pendingSources: LS.get('pendingSources', []),
-    masa: LS.get('masaKodu', ''), me: LS.get('editorName', ''), stFilter: '', statuses: new Map(), live: 'off',
+    masa: '', scan: null, me: LS.get('editorName', ''), stFilter: '', statuses: new Map(), live: 'off',
     fresh: new Set(), arrived: new Set(), pending: [], limit: 150, srcFilter: 'all', srcQ: '',
   };
   let CAT = {}, SRC = {};
@@ -90,6 +90,7 @@ window.HA = window.HA || { pages: {} };
         const m = JSON.parse(ev.data);
         if (m.event !== 'message') return;
         const p = JSON.parse(m.message);
+        if (p?.sha) return onSignal(p.sha);
         if (p?.i && mergeStatus(p.i, p) && p.n && p.n !== S.me && p.s && Date.now() - new Date(p.t) < 60e3) {
           const it = S.byId.get(p.i);
           if (it) toast(`${p.n}: ${ST[p.s]?.label || p.s} · ${it.title.slice(0, 60)}`);
@@ -98,7 +99,7 @@ window.HA = window.HA || { pages: {} };
     };
   }
   async function setStatus(id, s) {
-    if (!S.masa || !S.me) return teamDialog(() => setStatus(id, s));
+    if (!S.me) return nameDialog(() => setStatus(id, s));
     const cur = S.statuses.get(id);
     const next = cur && cur.s === s ? '' : s; // aynı duruma tekrar basmak kaldırır
     const rec = { i: id, s: next, n: S.me, t: new Date().toISOString() };
@@ -133,30 +134,68 @@ window.HA = window.HA || { pages: {} };
     if (S.stFilter === 'mine') return !!st && S.statuses.get(it.id).n === S.me;
     return st === S.stFilter;
   }
-  function genCode() {
-    const a = 'abcdefghjkmnpqrstuvwxyz23456789';
-    return Array.from(crypto.getRandomValues(new Uint8Array(24)), (b) => a[b % a.length]).join('').replace(/(.{6})(?!$)/g, '$1-');
-  }
-  function teamDialog(after) {
-    const link = S.masa ? `${location.origin}${location.pathname}#masa=${S.masa}` : '';
-    openDialog(`<h3>Ekip durumu</h3>
-      <p>Kartlardaki “Alındı”, “Teyit bekleniyor”, “Yayında” ve “Pas” durumları ekipteki herkese anında görünür. Bunun için masadaki herkes aynı <b>masa kodunu</b> kullanır.</p>
-      <label class="field">Adınız <small>Durumlarda bu ad görünür</small><input type="text" id="tmName" value="${esc(S.me)}" placeholder="Örn. Ayşe" autocomplete="name"></label>
-      <label class="field">Masa kodu <small>Ekip yöneticisi bir kez oluşturur, diğerleri davet bağlantısıyla gelir</small><div class="row"><input type="text" id="tmCode" value="${esc(S.masa)}" placeholder="kod-yapistirin" autocomplete="off" style="flex:1 1 220px"><button type="button" class="btn ghost" id="tmGen">Yeni kod oluştur</button></div></label>
-      <div id="tmInfo">${link ? `<div class="field">Davet bağlantısı <small>Editörlere gönderin; açtıklarında kod kendiliğinden girilir</small><div class="codebox">${esc(link)}</div><div class="row"><button type="button" class="btn ghost sm" id="tmCopy">Bağlantıyı kopyala</button></div></div>` : ''}</div>
-      <div class="note">Kalıcı kayıt için kodu bir kez GitHub’a girin: depo → Settings → Secrets and variables → Actions → <b>New repository secret</b>, ad: <code>RA_MASA_KODU</code>, değer: masa kodu. Girmezseniz durumlar 12 saat görünür kalır.</div>
+  function nameDialog(after) {
+    openDialog(`<h3>Görünen ad</h3><p>“Alındı”, “Teyit bekleniyor”, “Yayında” ve “Pas” durumlarında ekip bu adı görür.</p>
+      <label class="field">Adınız<input type="text" id="tmName" value="${esc(S.me)}" placeholder="Örn. Ayşe" autocomplete="name"></label>
       <div class="row end"><button class="btn ghost" value="close">Vazgeç</button><button type="button" class="btn red" id="tmSave">Kaydet</button></div>`);
-    $('#tmGen').onclick = () => { $('#tmCode').value = genCode(); };
-    $('#tmCopy')?.addEventListener('click', () => copy(link));
-    $('#tmSave').onclick = async () => {
-      const name = $('#tmName').value.trim(), code = $('#tmCode').value.trim();
-      if (!name) return toast('Adınızı yazın');
-      if (code.length < 16) return toast('Masa kodu en az 16 karakter olmalı; “Yeni kod oluştur”a basabilirsiniz');
-      const changed = code !== S.masa;
-      S.me = name; S.masa = code; LS.set('editorName', name); LS.set('masaKodu', code);
-      if (changed) { S.statuses.clear(); await loadPersistedStatuses(); await connectLive(); renderMain(); }
-      dlg.close(); toast('Ekip durumu açık');
+    $('#tmSave').onclick = () => {
+      const name = $('#tmName').value.trim(); if (!name) return toast('Adınızı yazın');
+      S.me = name; LS.set('editorName', name); dlg.close(); toast('Kaydedildi');
       if (typeof after === 'function') after();
+    };
+  }
+  // ---- kullanıcılar: config/users.json (şifreler değil, şifreyle kilitlenmiş anahtarlar yazılır)
+  const SOON = 'Yaklaşık 2 dakika içinde geçerli olur.';
+  async function usersDialog() {
+    openDialog('<h3>Kullanıcılar</h3><p>Yükleniyor…</p>');
+    let keys; try { dataSha = (await headSha(true)) || dataSha; keys = await getJSON('keys.json'); } catch { $('#dlgBody').innerHTML = '<h3>Kullanıcılar</h3><p>Liste alınamadı. Bağlantınızı kontrol edip yeniden deneyin.</p><div class="row end"><button class="btn" value="close">Kapat</button></div>'; return; }
+    const list = await Promise.all(keys.users.map(async (r) => ({ u: r.u, ...(await AUTH.readName(r, S.cfg.nameKey)) })));
+    openDialog(`<h3>Kullanıcılar</h3><p>Panele yalnızca bu listedekiler girebilir. Eklemek ve kaldırmak için Ayarlar’da GitHub anahtarı girili olmalı.</p>
+      <ul class="users">${list.map((x) => `<li><span><b>${esc(x.name)}</b> <small>${esc(x.login)}</small></span>${x.u === AUTH.user.u ? '<small>Siz</small>' : `<button type="button" class="btn ghost sm" data-del="${x.u}">Kaldır</button>`}</li>`).join('')}</ul>
+      <div class="row" style="align-items:end"><label class="field" style="flex:1 1 150px">Adı<input type="text" id="uName" placeholder="Ayşe Yılmaz" autocomplete="off"></label><label class="field" style="flex:1 1 130px">Kullanıcı adı<input type="text" id="uLogin" placeholder="ayse" autocomplete="off" autocapitalize="none" spellcheck="false"></label></div>
+      <div id="uMsg"></div><div class="row end"><button class="btn ghost" value="close">Kapat</button><button type="button" class="btn red" id="uAdd">Kullanıcı ekle</button></div>`);
+    const tag = async (rows) => { const own = rows.find((x) => x.u === AUTH.user.u); if (own && !own.n && S.cfg.nameKey) own.n = ownTag; return rows; };
+    const ownTag = S.cfg.nameKey ? await AUTH.nameTag({ name: AUTH.user.name, login: AUTH.user.login }, S.cfg.nameKey) : undefined;
+    const withTag = (rows) => { tag(rows); return rows; };
+    $('#uAdd').onclick = async () => {
+      const name = $('#uName').value.trim(), login = $('#uLogin').value.trim(), msg = $('#uMsg'), btn = $('#uAdd');
+      if (!name || !/^[a-z0-9._-]{3,30}$/i.test(login)) { msg.innerHTML = '<div class="note warn">Ad yazın. Kullanıcı adı en az 3 karakter olmalı; Türkçe harf ve boşluk içermemeli.</div>'; return; }
+      if (list.some((x) => x.login.toLowerCase() === login.toLowerCase())) { msg.innerHTML = '<div class="note warn">Bu kullanıcı adı alınmış.</div>'; return; }
+      btn.disabled = true; msg.innerHTML = '<p class="hint">Ekleniyor…</p>';
+      const pass = AUTH.genPass(), row = await AUTH.makeUser({ login, name, pass, iter: keys.iter, nameKey: S.cfg.nameKey });
+      const res = await saveRepoJSON('config/users.json', 'users', (rows) => withTag([...rows.filter((x) => x.u !== row.u), row]), 'Kullanıcı eklendi');
+      if (!res.ok) { btn.disabled = false; msg.innerHTML = res.html; $('#goSet')?.addEventListener('click', settingsDialog); return; }
+      const text = `Haber Atlası girişi\nAdres: ${location.origin}${location.pathname}\nKullanıcı adı: ${login}\nŞifre: ${pass}`;
+      openDialog(`<h3>${esc(name)} eklendi</h3><p>Bu bilgileri kendisine iletin. Şifre bir daha gösterilmez. ${SOON}</p><div class="codebox" style="white-space:pre-line">${esc(text)}</div><div class="row end"><button type="button" class="btn red" id="uCopy">Bilgileri kopyala</button><button class="btn ghost" value="close">Kapat</button></div>`);
+      $('#uCopy').onclick = () => copy(text);
+    };
+    $$('.users [data-del]').forEach((b) => { b.onclick = async () => {
+      if (!b.dataset.ok) { b.dataset.ok = 1; b.textContent = 'Emin misiniz?'; return; }
+      b.disabled = true;
+      const res = await saveRepoJSON('config/users.json', 'users', (rows) => withTag(rows.filter((x) => x.u !== b.dataset.del)), 'Kullanıcı kaldırıldı');
+      if (res.ok) { b.closest('li').remove(); toast('Kullanıcı kaldırıldı. ' + SOON); } else { b.disabled = false; $('#uMsg').innerHTML = res.html; $('#goSet')?.addEventListener('click', settingsDialog); }
+    }; });
+  }
+  function passDialog() {
+    openDialog(`<h3>Şifre değiştir</h3>
+      <label class="field">Şu anki şifre<input type="password" id="pOld" autocomplete="current-password"></label>
+      <label class="field">Yeni şifre <small>En az 10 karakter</small><input type="password" id="pNew" autocomplete="new-password"></label>
+      <label class="field">Yeni şifre, yeniden<input type="password" id="pNew2" autocomplete="new-password"></label>
+      <div id="pMsg"></div><div class="row end"><button class="btn ghost" value="close">Vazgeç</button><button type="button" class="btn red" id="pSave">Şifreyi değiştir</button></div>`);
+    $('#pSave').onclick = async () => {
+      const a = $('#pOld').value, b = $('#pNew').value, msg = $('#pMsg'), warn = (t) => { msg.innerHTML = `<div class="note warn">${t}</div>`; };
+      if (b.length < 10) return warn('Yeni şifre en az 10 karakter olmalı.');
+      if (b !== $('#pNew2').value) return warn('Yeni şifreler birbirini tutmuyor.');
+      $('#pSave').disabled = true; msg.innerHTML = '<p class="hint">Değiştiriliyor…</p>';
+      try {
+        const keys = await getJSON('keys.json'), row = keys.users.find((x) => x.u === AUTH.user.u);
+        if (!row || !(await AUTH.check(row, a, keys.iter))) { $('#pSave').disabled = false; return warn('Şu anki şifre yanlış.'); }
+        const nr = await AUTH.makeUser({ login: AUTH.user.login, name: AUTH.user.name, pass: b, iter: keys.iter, nameKey: S.cfg.nameKey });
+        const res = await saveRepoJSON('config/users.json', 'users', (rows) => rows.map((x) => (x.u === nr.u ? nr : x)), 'Şifre değişti');
+        if (!res.ok) { $('#pSave').disabled = false; msg.innerHTML = res.html; $('#goSet')?.addEventListener('click', settingsDialog); return; }
+        await AUTH.setPassPair(nr, b, keys.iter);
+        dlg.close(); toast('Şifre değişti. ' + SOON);
+      } catch { $('#pSave').disabled = false; warn('Şifre değiştirilemedi. Bağlantınızı kontrol edip yeniden deneyin.'); }
     };
   }
 
@@ -472,7 +511,6 @@ window.HA = window.HA || { pages: {} };
     </div>`;
   }
   function ozMasa(items) {
-    if (!S.masa) return `<div class="note">Masa istatistikleri, kartlardaki <b>Al / Teyit / Yayında / Pas</b> durumlarından hesaplanır. Bunun için ekip durumunu açın: Ayarlar → <b>Ekip durumu</b> → masa kodu ve adınız. <button type="button" class="btn sm" id="ozTeam">Ekip durumunu aç</button></div>`;
     const withSt = items.map((i) => ({ i, st: S.statuses.get(i.id) })).filter((x) => x.st?.s);
     const ed = {};
     withSt.forEach(({ i, st }) => {
@@ -661,10 +699,12 @@ window.HA = window.HA || { pages: {} };
     const el = $('#status');
     if (!S.generated) { $('#stMain').textContent = 'Veri bekleniyor'; $('#stSub').textContent = ''; el.className = 'status down'; return; }
     const m = (Date.now() - new Date(S.generated)) / 60000;
-    el.className = 'status' + (m > 40 ? ' down' : m > 15 ? ' stale' : '');
-    $('#stMain').textContent = m > 15 ? 'Gecikiyor' : 'Canlı';
-    $('#stSub').textContent = ago(S.generated).replace(' önce', '') === 'az' ? 'az önce tarandı' : `${ago(S.generated)} tarandı`;
-    el.title = `Son tarama: ${new Date(S.generated).toLocaleString('tr-TR')}. KAP, ajanslar ve bakanlıklar 2–3 dakikada, diğer kaynaklar 10 dakikada bir taranır; sayfayı yenilemeniz gerekmez.`;
+    el.className = 'status' + (m > 30 ? ' down' : m > 8 ? ' stale' : '');
+    $('#stMain').textContent = m > 8 ? 'Gecikiyor' : 'Canlı';
+    const nw = S.news?.n && Date.now() - S.news.at < 8500;
+    $('#stSub').textContent = nw ? `${S.news.n} yeni kayıt geldi` : ago(S.generated).replace(' önce', '') === 'az' ? 'az önce tarandı' : `${ago(S.generated)} tarandı`;
+    el.classList.toggle('news', !!nw);
+    el.title = `Son tarama: ${new Date(S.generated).toLocaleString('tr-TR')}. KAP, AA, DHA ve Cumhurbaşkanlığı 45 saniyede, bakanlıklar 2–3 dakikada, diğer kaynaklar 10 dakikada bir taranır. Yeni kayıtlar kendiliğinden gelir.`;
   }
 
   function renderSources() {
@@ -728,22 +768,30 @@ window.HA = window.HA || { pages: {} };
 
   // ------------------------------------------------------------ veri
   let dataSha = '';
-  async function fetchJ(url) { const r = await fetch(url, { cache: 'no-store' }); if (!r.ok) throw Object.assign(new Error(`${url}: HTTP ${r.status}`), { status: r.status }); return r.json(); }
-  async function getJSON(path) {
+  const AUTH = window.HA_AUTH;
+  async function fetchJ(url, plain) {
+    const r = await fetch(url, { cache: 'no-store' });
+    if (!r.ok) throw Object.assign(new Error(`${url}: HTTP ${r.status}`), { status: r.status });
+    return plain ? r.json() : AUTH.open(await r.arrayBuffer());
+  }
+  async function getJSON(name) {
+    const plain = name === 'keys.json' || name === 'status.enc.json', path = plain ? name : name.replace(/\.json$/, '.enc');
     if (RAWROOT) {
       // Sha bilinmiyorsa dal adresi: 5 dk önbellekli iki ayrı adresten sırayla sorulur.
+      let last;
       for (const ref of dataSha ? [dataSha, 'data'] : (getJSON.alt = !getJSON.alt) ? ['data', 'refs/heads/data'] : ['refs/heads/data', 'data']) {
-        try { return await fetchJ(`${RAWROOT}${ref}/public/${path}`); }
-        catch (e) { if (e.status === 404 && path.startsWith('status')) throw e; }
+        try { return await fetchJ(`${RAWROOT}${ref}/public/${path}`, plain); }
+        catch (e) { last = e; if (e.auth || (e.status === 404 && plain)) throw e; }
       }
+      throw last;
     }
-    return fetchJ(`${DATA}${path}${path.includes('?') ? '&' : '?'}t=${Date.now()}`);
+    return fetchJ(`${DATA}${path}?t=${Date.now()}`, plain);
   }
-  // Veri dalının son commit'i. Sekmeler sonucu paylaşır; anahtar varsa 25 sn'de, yoksa 75 sn'de bir sorulur.
+  // Veri dalının son commit'i. Sekmeler sonucu paylaşır; anahtar varsa 10 sn'de, yoksa 75 sn'de bir sorulur.
   async function headSha(force = false) {
     if (!RAWROOT) return null;
     const token = LS.get('ghToken', ''), c = LS.get('sha', {}), now = Date.now();
-    if (!force && c.sha && now - (c.at || 0) < (token ? 25e3 : 75e3)) return c.sha;
+    if (!force && c.sha && now - (c.at || 0) < (token ? 9e3 : 75e3)) return c.sha;
     if (!token && c.remain != null && c.remain < 5 && now < (c.reset || 0)) return null;
     const ask = (auth) => fetch(`https://api.github.com/repos/${GH}/commits/data`, { cache: 'no-store', headers: { Accept: 'application/vnd.github.sha', ...(auth ? { Authorization: `Bearer ${token}` } : {}) } });
     try {
@@ -764,6 +812,7 @@ window.HA = window.HA || { pages: {} };
       S.trends = latest.trends || S.trends;
       S.health = latest.health || S.health;
       S.markets = latest.markets || S.markets;
+      S.scan = latest.scan || S.scan;
     }
     const added = [];
     for (const it of latest.items || []) if (!S.byId.has(it.id) && !JUNK.test(it.title)) { tidyTitle(it); S.byId.set(it.id, it); if (!initial) added.push(it); }
@@ -775,6 +824,7 @@ window.HA = window.HA || { pages: {} };
   }
   async function loadConfig() {
     S.cfg = await getJSON('config.json'); indexCfg(); loadConfig.at = Date.now();
+    if (S.cfg.masa && S.cfg.masa !== S.masa) { S.masa = S.cfg.masa; if (es) { await loadPersistedStatuses(); connectLive(); } }
     S.pendingSources = S.pendingSources.filter((p) => !S.cfg.sources.some((s) => s.id === p.id) && !(S.cfg.accounts || []).some((g) => g.accounts.some((a) => a.x && p.x && a.x.toLowerCase() === p.x.toLowerCase())));
     LS.set('pendingSources', S.pendingSources);
   }
@@ -798,35 +848,70 @@ window.HA = window.HA || { pages: {} };
       dataSha = sha || ''; // sorgu sınırı dolduysa eski commit'te takılma, dal adresine dön
       if (!initial && !sha && (await getJSON('meta.json')).generated <= S.generated) { renderStatus(); return 0; }
       if (!initial && (S.pendingSources.length || Date.now() - (loadConfig.at || 0) > 10 * 60e3)) await loadConfig().catch(() => {});
-      let data = null;
-      if (!initial) { data = await getJSON('live.json').catch(() => null); if (data && data.since > S.generated) data = null; }
-      data ||= await getJSON('latest.json').catch((e) => { dataSha = prevSha; throw e; });
-      if (!initial) await loadPersistedStatuses();
+      // live: son bir saatte gelenler. Açılışta ya da uzun aradan sonra tam liste de alınır.
+      let data = await getJSON('live.json').catch((e) => { if (e.auth) throw e; return null; });
+      if (initial || !data || data.since > S.generated) {
+        const full = await getJSON('latest.json').catch((e) => { dataSha = prevSha; throw e; });
+        data = data ? { ...full, ...data, items: [...data.items, ...full.items] } : full;
+      }
+      if (!initial && Date.now() - (refresh.st || 0) > 10 * 60e3) { refresh.st = Date.now(); loadPersistedStatuses(); }
       const added = ingest(data, initial);
       if (S.range === 'custom') await loadArchive();
       if (added.length) onNew(added); else renderAll();
       if (initial || Date.now() - (loadSide.at || 0) > 5 * 60e3) loadSide();
       return added.length;
     } catch (e) {
+      if (e.auth) { lock(e.message); return 0; }
       console.warn(e);
       if (initial) $('#feed').innerHTML = `<li class="empty"><b>Veri alınamadı</b>İnternet bağlantısını kontrol edin. Panel kendiliğinden yeniden dener.</li>`;
       renderStatus();
       return 0;
     } finally { busy = false; }
   }
+  // Oturum geçersizleşti (kullanıcı kaldırıldı, şifre değişti): ekranı kapat, yeniden giriş iste
+  let locking = false;
+  async function lock(note) {
+    if (locking) return; locking = true;
+    await AUTH.logout(); dlg.open && dlg.close(); HA.closeWall?.();
+    await AUTH.gate(note); location.reload();
+  }
+  // Toplayıcı önemli bir kayıt gönderdiğinde haber verir; GitHub'a sormadan doğrudan o commit okunur
+  function onSignal(sha) {
+    if (!/^[0-9a-f]{40}$/.test(sha) || sha === dataSha) return;
+    LS.set('sha', { ...LS.get('sha', {}), sha, at: Date.now() }); refresh();
+  }
+  // Chrome arka plandaki sekmelerin zamanlayıcısını dakikada bire düşürür; Worker düşürülmez, bildirim gecikmez
+  function beat(fn) {
+    try { const w = new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),2500)'], { type: 'text/javascript' }))); w.onmessage = fn; w.onerror = () => { setInterval(fn, 5000); }; }
+    catch { setInterval(fn, 5000); }
+  }
+  // Panelin yeni sürümü yayınlandıysa, kimse bir şey yazmıyorken sayfa kendini yeniler
+  let lastTouch = Date.now();
+  async function checkVersion() {
+    const mine = $('meta[name=ha-surum]')?.content || '';
+    if (!mine || mine.startsWith('__')) return;
+    if (!checkVersion.v) try { const { v } = await (await fetch('surum.json?t=' + Date.now(), { cache: 'no-store' })).json(); if (v && v !== mine && LS.get('surumYenilendi', '') !== v) checkVersion.v = v; } catch { return; }
+    if (!checkVersion.v) return;
+    const busyUser = dlg.open || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '') || (!document.hidden && Date.now() - lastTouch < 60e3);
+    if (busyUser) { clearTimeout(checkVersion.t); checkVersion.t = setTimeout(checkVersion, 20e3); return; }
+    LS.set('surumYenilendi', checkVersion.v); location.reload();
+  }
   // Yeni öğeler: kullanıcı en üstteyse anında, kaydırmışsa "yeni bildirim" düğmesiyle eklenir (sayfa yenilemeden).
   function onNew(added) {
     added.forEach((i) => { S.fresh.add(i.id); S.arrived.add(i.id); });
     setTimeout(() => { added.forEach((i) => S.arrived.delete(i.id)); }, 4000);
+    S.news = { n: added.filter(visibleBase).length, at: Date.now() }; setTimeout(renderStatus, 9000);
     const v = viewById(S.view);
     const visible = added.filter((i) => matchView(v, i) && i.p >= S.minPri && visibleBase(i));
     const scroller = $('#feedView');
     const scrolled = scroller.scrollTop > 140 && S.page === 'feed' && !S.colmode;
     if (scrolled && visible.length) {
-      const keep = scroller.scrollHeight - scroller.scrollTop;
+      // ekranda görünen ilk satırı bul, çizimden sonra aynı yerde tut
+      const top = scroller.getBoundingClientRect().top, anchor = $$('#feed [data-id]').find((x) => x.offsetParent && x.getBoundingClientRect().top >= top + 60);
+      const aid = anchor?.dataset.id, ay = anchor?.getBoundingClientRect().top;
       S.pending.push(...visible);
       syncControls(); renderNav(); renderMain(); renderRail(); renderTicker(); renderHealth(); renderStatus(); updateTitle();
-      scroller.scrollTop = scroller.scrollHeight - keep; // okuma yerini koru
+      const same = aid && $(`#feed [data-id="${CSS.escape(aid)}"]`); if (same) scroller.scrollTop += same.getBoundingClientRect().top - ay;
       const nb = $('#newbar'); nb.hidden = false; nb.textContent = `↑ ${S.pending.length} yeni bildirim`;
     } else renderAll();
     notify(added);
@@ -1205,13 +1290,18 @@ window.HA = window.HA || { pages: {} };
   function settingsDialog() {
     openDialog(`<h3>Ayarlar</h3>
       <div class="row" style="align-items:end"><label class="field" style="flex:1 1 160px">Tema<select id="sTheme"><option value="">Sistem</option><option value="light" ${S.theme === 'light' ? 'selected' : ''}>Açık</option><option value="dark" ${S.theme === 'dark' ? 'selected' : ''}>Koyu</option></select></label>
-      <button type="button" class="btn ghost" id="sTeamSt">Ekip durumu${S.masa ? ' ✓' : ''}</button><button type="button" class="btn ghost" id="sNotif">Bildirimler</button><button type="button" class="btn ghost" id="sCols">Sütun ekranları</button><button type="button" class="btn ghost" id="sImport">Ekran kodu ekle</button></div>
-      <div class="field">GitHub bağlantısı <small>“Şimdi tara” ve “Kaynak ekle” için. Anahtar yalnızca bu tarayıcıda saklanır. İzinler: Actions ve Contents için Read and write.</small>
+      <button type="button" class="btn ghost" id="sNotif">Bildirimler</button><button type="button" class="btn ghost" id="sCols">Sütun ekranları</button><button type="button" class="btn ghost" id="sImport">Ekran kodu ekle</button></div>
+      <div class="field">Hesap <small>${esc(AUTH.user?.name || '')} olarak giriş yaptınız. Durumlarda görünen adınız: ${esc(S.me || AUTH.user?.name || '')}</small>
+        <div class="row"><button type="button" class="btn ghost" id="sName">Görünen ad</button><button type="button" class="btn ghost" id="sPass">Şifre değiştir</button><button type="button" class="btn ghost" id="sUsers">Kullanıcılar</button><button type="button" class="btn ghost" id="sOut">Çıkış yap</button></div></div>
+      <div class="field">GitHub bağlantısı <small>Yeni kayıtların 10 saniyede düşmesi, “Şimdi tara”, kaynak ve kullanıcı ekleme için. Anahtar yalnızca bu tarayıcıda saklanır. İzinler: Actions ve Contents için Read and write.</small>
         <div class="row"><input type="text" id="sRepo" value="${esc(LS.get('ghRepo', '') || S.cfg.repo || '')}" placeholder="kullanici/resmi-akis" autocomplete="off" style="flex:1 1 200px"><input type="text" id="sToken" value="${LS.get('ghToken', '') ? '••••••••' : ''}" placeholder="github_pat_…" autocomplete="off" style="flex:1 1 200px"></div></div>
       <div class="field">Ekip listesi <small>“Ata” düğmesi için; satır başına: Ad; telegram_kullanıcı; 905xx telefon</small><textarea id="sTeam" placeholder="Gündem masası; gundem_masasi; 905551112233">${esc(S.team.map((t) => [t.name, t.telegram || '', t.whatsapp || ''].join('; ')).join('\n'))}</textarea></div>
       <div class="row end"><button type="button" class="btn ghost" id="sClear">Okundu işaretlerini sıfırla</button><button type="button" class="btn red" id="sSave">Kaydet</button></div>`);
     $('#sNotif').onclick = notifyDialog;
-    $('#sTeamSt').onclick = () => teamDialog();
+    $('#sName').onclick = () => nameDialog();
+    $('#sPass').onclick = passDialog;
+    $('#sUsers').onclick = usersDialog;
+    $('#sOut').onclick = async () => { await AUTH.logout(); location.reload(); };
     $('#sCols').onclick = colsDialog;
     $('#sImport').onclick = () => { openDialog(`<h3>Ekran kodu ekle</h3><label class="field">Paylaşım kodu<textarea id="vCode"></textarea></label><div class="row end"><button class="btn ghost" value="close">Vazgeç</button><button type="button" class="btn red" id="vImp">Ekle</button></div>`); $('#vImp').onclick = () => { if (importView($('#vCode').value)) dlg.close(); }; };
     $('#sClear').onclick = () => { S.read.clear(); S.done.clear(); LS.set('read', []); LS.set('done', []); renderAll(); toast('Sıfırlandı'); };
@@ -1254,9 +1344,9 @@ window.HA = window.HA || { pages: {} };
       const t0 = Date.now(); let got = 0;
       const poll = async () => {
         got += await refresh(false, true);
-        if (new Date(S.generated) > t0 + 5000) { btn.classList.remove('spin'); return toast(got ? `Tarama tamamlandı, ${got} yeni bildirim` : 'Tarama tamamlandı, yeni bildirim yok'); }
+        if (S.scan?.end && new Date(S.scan.start) > t0) { btn.classList.remove('spin'); return toast(got ? `Tarama tamamlandı, ${got} yeni bildirim` : 'Tarama tamamlandı, yeni bildirim yok'); }
         if (Date.now() - t0 > 6 * 60e3) { btn.classList.remove('spin'); return toast('Tarama sürüyor; sonuç kendiliğinden gelecek'); }
-        setTimeout(poll, 12000);
+        setTimeout(poll, 8000);
       };
       setTimeout(poll, 30000);
     } catch (e) {
@@ -1306,13 +1396,12 @@ window.HA = window.HA || { pages: {} };
   $('#priSeg').addEventListener('click', (e) => { const p = e.target.closest('button')?.dataset.p; if (p == null) return; S.minPri = +p; LS.set('minPri', S.minPri); syncControls(); renderMain(); });
   $('#stFilter').addEventListener('change', (e) => {
     S.stFilter = e.target.value;
-    if (S.stFilter && S.stFilter !== 'unread' && (!S.masa || !S.me)) { e.target.value = ''; S.stFilter = ''; return teamDialog(); }
+    if (S.stFilter && S.stFilter !== 'unread' && !S.me) { e.target.value = ''; S.stFilter = ''; return nameDialog(); }
     renderMain();
   });
   $('#ozTab').addEventListener('click', (e) => { const t = e.target.closest('button')?.dataset.t; if (t) { S.ozTab = t; renderOzet(); } });
   $('#ozWin').addEventListener('click', (e) => { const w = e.target.closest('button')?.dataset.w; if (w) { S.ozWin = w; renderOzet(); } });
   $('#ozCopy').addEventListener('click', () => copy(ozText(), 'Özet kopyalandı'));
-  $('#ozBody').addEventListener('click', (e) => { if (e.target.id === 'ozTeam') teamDialog(); });
   $('#mergeEv').addEventListener('change', (e) => { S.mergeEv = e.target.checked; LS.set('mergeEv', S.mergeEv); S.limit = 150; renderMain(); });
   $('#grpKap').addEventListener('change', (e) => { S.groupKap = e.target.checked; LS.set('groupKap', S.groupKap); S.limit = 150; renderMain(); });
   $('#showLow').addEventListener('change', (e) => { S.showLow = e.target.checked; LS.set('showLow', S.showLow); renderAll(); });
@@ -1380,7 +1469,8 @@ window.HA = window.HA || { pages: {} };
       onFeedClick({ target: li.querySelector(`[data-act="${KEYS[e.key]}"]`) });
     }
   });
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && AUTH.user) { refresh(); checkVersion(); } });
+  for (const ev of ['pointerdown', 'keydown', 'wheel', 'touchstart']) document.addEventListener(ev, () => { lastTouch = Date.now(); }, { passive: true, capture: true });
   window.addEventListener('hashchange', () => {
     const id = location.hash.slice(1);
     if (id.startsWith('ekran=')) importView(id);
@@ -1400,16 +1490,15 @@ window.HA = window.HA || { pages: {} };
   // ------------------------------------------------------------ başlat
   (async function start() {
     applyTheme();
+    AUTH.use(async () => { dataSha = (await headSha(true)) || ''; return getJSON('keys.json'); });
+    if (!(await AUTH.resume())) await AUTH.gate();
+    document.documentElement.classList.remove('locked');
+    if (!S.me) { S.me = AUTH.user.name; LS.set('editorName', S.me); }
     dataSha = (await headSha()) || '';
-    try { await loadConfig(); } catch { /* boş */ }
+    try { await loadConfig(); } catch (e) { if (e.auth) return lock(e.message); }
     $('#siteTitle').textContent = S.cfg.siteTitle || 'Haber Atlası';
     let h = location.hash.slice(1);
-    if (h.startsWith('masa=')) {
-      const code = decodeURIComponent(h.slice(5));
-      if (code.length >= 16) { S.masa = code; LS.set('masaKodu', code); }
-      history.replaceState(null, '', location.pathname); h = '';
-      if (!S.me) setTimeout(() => teamDialog(), 600); else setTimeout(() => toast('Masa koduna katıldınız'), 600);
-    }
+    if (h.startsWith('masa=')) { history.replaceState(null, '', location.pathname); h = ''; } // eski davet bağlantıları
     if (h.startsWith('ekran=')) importView(h);
     else if (h === 'kaynaklar') S.page = 'sources';
     else if (h === 'ozet' || HA.pages[h]) S.page = h;
@@ -1421,7 +1510,9 @@ window.HA = window.HA || { pages: {} };
     await loadPersistedStatuses();
     await refresh(true);
     connectLive();
-    setInterval(() => refresh(), LS.get('ghToken', '') ? 30000 : 40000);
+    refresh.st = Date.now();
+    beat(() => { const now = Date.now(); if (now - (beat.at || 0) >= (LS.get('ghToken', '') ? 9500 : 39500)) { beat.at = now; refresh(); } });
+    checkVersion(); setInterval(checkVersion, 5 * 60e3);
     if (h === 'duvar') HA.wall?.();
     setInterval(renderStatus, 20000);
     if ('serviceWorker' in navigator && location.protocol === 'https:' && window.top === window) navigator.serviceWorker.register('sw.js').catch(() => {});

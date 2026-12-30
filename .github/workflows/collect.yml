@@ -1,7 +1,8 @@
 name: Haber Atlası toplayıcı
 
 # Çalışma düzeni:
-#  · Bir iş ~50 dakika boyunca döner: 10 dakikada bir tam tur, aralarda ~2,5 dakikada bir hızlı tur (collector/loop.mjs).
+#  · Bir iş ~50 dakika boyunca döner; her kaynağın kendi takvimi vardır: KAP, AA, DHA, Cumhurbaşkanlığı 45 saniyede,
+#    bakanlıklar 2,5 dakikada, geri kalanlar 10 dakikada bir (collector/loop.mjs). Veri şifreli yazılır (collector/vault.mjs).
 #  · İş bitince "sonraki-tur" bir sonrakini başlatır (zincir); GitHub'ın geciken zamanlayıcısına bağlı kalınmaz.
 #  · Zincir koparsa aşağıdaki zamanlayıcı yedek olarak yeniden başlatır.
 #  · Panelden "Şimdi tara" ya da kaynak ekleme yeni bir iş kuyruğa koyar; dönen iş bunu ~20 sn içinde görüp yerini bırakır.
@@ -31,9 +32,6 @@ jobs:
     concurrency:
       group: resmi-akis-collect
       cancel-in-progress: false
-    environment:
-      name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
     env:
       DATA_DIR: ${{ github.workspace }}/data
       GH_TOKEN: ${{ github.token }}
@@ -57,30 +55,38 @@ jobs:
 
       - run: npm ci --no-audit --no-fund
 
-      - name: Tam tur
-        run: node collector/collect.mjs
+      - name: Sürekli tarama döngüsü
+        run: node collector/loop.mjs
 
-      - name: Veriyi kaydet
-        run: bash collector/save.sh
+  # Site, taramayı bekletmemek için ayrı işte yayınlanır.
+  site:
+    if: github.event_name == 'push' || inputs.site == true
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    concurrency:
+      group: resmi-akis-site
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
 
       # Pages yalnızca kod/ayar değişince (push) ya da elle "site" girdisiyle yayınlanır.
       # Panel güncel veriyi doğrudan "data" dalından okur.
       - name: Siteyi hazırla
-        if: github.event_name == 'push' || inputs.site == true
         run: |
           mkdir -p _site
           cp -r web/* _site/
-          mkdir -p _site/data && cp -r data/public/* _site/data/
+          sed -i "s/__SURUM__/${GITHUB_SHA::12}/" _site/index.html
+          echo "{\"v\":\"${GITHUB_SHA::12}\"}" > _site/surum.json
           touch _site/.nojekyll
 
-      - if: github.event_name == 'push' || inputs.site == true
-        uses: actions/configure-pages@v5
-      - if: github.event_name == 'push' || inputs.site == true
-        uses: actions/upload-pages-artifact@v3
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
         with:
           path: _site
       - id: deploy
-        if: github.event_name == 'push' || inputs.site == true
         continue-on-error: true
         uses: actions/deploy-pages@v4
       # GitHub yüklenen paketi bazen birkaç saniye geç görüyor; ilk deneme düşerse 30 sn bekleyip yeniden dene.
@@ -90,9 +96,6 @@ jobs:
         if: steps.deploy.outcome == 'failure'
         continue-on-error: true
         uses: actions/deploy-pages@v4
-
-      - name: Sürekli tarama döngüsü
-        run: node collector/loop.mjs
 
   sonraki-tur:
     needs: collect

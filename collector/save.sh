@@ -9,7 +9,7 @@ git add -A
 msg="veri $(date -u +%FT%TZ)"
 if git rev-parse -q --verify HEAD >/dev/null; then git commit -q --amend --allow-empty -m "$msg"; else git commit -q -m "$msg"; fi
 for i in 1 2 3; do
-  if git push -q -f "https://x-access-token:${GH_TOKEN}@github.com/${GH_REPO}.git" HEAD:data; then exit 0; fi
+  if git push -q -f "https://x-access-token:${GH_TOKEN}@github.com/${GH_REPO}.git" HEAD:data; then git rev-parse HEAD; exit 0; fi
   sleep $((i * 4))
 done
 exit 1

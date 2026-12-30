@@ -79,6 +79,14 @@ export async function linkwatch(src, ctx) {
 
 // ---------------------------------------------------------------- rss / atom
 export async function rss(src) {
+  if (src.urls?.length) {
+    // Aynı kaynağın birden çok akışı: biri eski kopya verse de diğerinde yenisi görünebilir
+    const rs = await Promise.allSettled([src.url, ...src.urls].map((url) => rss({ ...src, url, urls: null })));
+    const ok = rs.filter((r) => r.status === 'fulfilled');
+    if (!ok.length) throw rs[0].reason;
+    const seen = new Set();
+    return { items: ok.flatMap((r) => r.value.items).filter((i) => !seen.has(i.key) && seen.add(i.key)) };
+  }
   const { text, url: finalUrl } = await fetchText(src.url, { charset: src.charset });
   const $ = cheerio.load(text, { xmlMode: true });
   const items = [];

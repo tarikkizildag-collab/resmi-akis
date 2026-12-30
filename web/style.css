@@ -355,3 +355,25 @@ time,.n,.gn,.num{font-variant-numeric:tabular-nums}
   .prev,.ogrid{grid-template-columns:minmax(0,1fr)}.meters{grid-template-columns:minmax(0,1fr)}.meters li{grid-template-columns:120px 1fr 78px}.simo li{grid-template-columns:minmax(0,1fr) auto}.simo time{grid-column:1/-1}
   .olist li{grid-template-columns:40px minmax(0,1fr)}.olist .osrc,.olist .flag,.olist .stb{grid-column:2;justify-self:start}
 }
+
+/* ---------- giriş */
+.locked .shell,.locked .wall{display:none}
+.gate{position:fixed;inset:0;z-index:100;display:grid;grid-template-columns:minmax(0,1.35fr) minmax(400px,1fr);background:var(--bg);overflow:auto}
+.gate-map{display:grid;place-items:center;background:var(--sea);padding:48px}
+.gate-map svg{width:100%;max-width:1080px;height:auto}
+.gate-map path{stroke:var(--bg);stroke-width:1.1;stroke-linejoin:round}.gate-map .t0{fill:var(--h1)}.gate-map .t1{fill:var(--h2)}.gate-map .t2{fill:var(--h1)}.gate-map .t3{fill:var(--h3)}.gate-map .t4{fill:var(--h4)}
+.gate-form{align-self:center;justify-self:center;width:min(372px,100%);display:grid;gap:16px;padding:32px 0}
+.gate-form h1{font-size:38px;font-weight:780;font-stretch:108%;letter-spacing:-.025em;line-height:1.05;margin-top:2px}
+.gate-form p{margin:-8px 0 6px;color:var(--ink2);font-size:16px}
+.gate-form .field{font-size:14px}.gate-form .field input{height:48px}
+.gate-pass{position:relative;display:block}.gate-pass input{padding-right:78px!important}
+.gate-pass button{position:absolute;right:4px;top:4px;height:40px;padding:0 12px;border:0;background:none;color:var(--ink2);font-size:14px;font-weight:600}
+.gate-keep{display:flex;align-items:center;gap:10px;font-size:14.5px;color:var(--ink2)}.gate-keep input{width:19px;height:19px;accent-color:#d0021b;margin:0}
+.gate-form .btn{height:50px;font-size:16px;width:100%}
+.gate-form small{color:var(--muted);font-size:13.5px}
+#gMsg:empty{display:none}#gMsg{font-size:14.5px;line-height:1.45}#gMsg.bad{padding:11px 14px;border-radius:8px;background:var(--redtint);color:var(--red);font-weight:550}
+@media (max-width:899px){.gate{grid-template-columns:1fr;grid-template-rows:auto 1fr}.gate-map{padding:max(20px,env(safe-area-inset-top)) 20px 14px}.gate-map svg{max-height:25vh}.gate-form{align-self:start;width:min(420px,calc(100% - 48px));padding:26px 0 32px}.gate-form h1{font-size:32px}}
+/* ---------- yeni kayıt işareti, kullanıcı listesi */
+.story.arrive{animation:arrive 3s ease-out}
+.status.news .st-sub{color:#4fdba0;font-weight:600}
+.users{list-style:none;margin:0;padding:0;border-top:1px solid var(--rule)}.users li{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:48px;border-bottom:1px solid var(--rule);font-size:15px}.users small{color:var(--muted);font-size:13.5px}

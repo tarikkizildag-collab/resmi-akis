@@ -163,3 +163,19 @@ Veriler `data` dalında tek bir commit olarak tutulur, geçmiş şişmez. Akış
 - *Duvar ekranı*: `#duvar` adresi ya da `w` tuşu.
 
 **Diğer ayarlar**: `keepHoursByGroup` (ajans kayıtları 30 saat tutulur, resmî kayıtları listeden itmez), `priority.urgentExclude` (acil kelimesi geçse de acil sayılmayacak kalıplar).
+
+## v4 (30 Aralık 2026): giriş, şifreli veri, bağımsız tarama
+
+**Giriş.** Panel kullanıcı adı ve şifre ister. Sunucu olmadığı için koruma şifrelemeyle sağlanır: "data" dalındaki bütün veri dosyaları AES-256-GCM ile şifrelidir (`*.enc`), linki ya da ham dosyayı bulan biri okuyamaz.
+- `config/users.json`: her kullanıcının açık anahtarı ve şifresiyle (PBKDF2, 600.000 tur) kilitlenmiş özel anahtarı. Şifrenin kendisi hiçbir yerde durmaz.
+- Veri anahtarını toplayıcı üretir ve depodaki **taslak sürümde** (Releases → "Haber Atlası panel anahtarı") saklar; bunu yalnızca depoya yazma izni olanlar görür. **Silmeyin, yayınlamayın.** Silinirse yeni anahtar üretilir, eski kayıtlar ve arşiv kaybolur.
+- Kullanıcı eklemek, kaldırmak, şifre değiştirmek: Ayarlar → Hesap. Kaldırma ve şifre değişiminde veri anahtarı yenilenir, bütün dosyalar yeniden şifrelenir; eski oturumlar kapanır.
+- Şifresini unutan için: `PANEL_SIFRE=… node collector/user.mjs <kullanıcı adı> "<ad>"` çalıştırılıp `config/users.json` kaydedilir.
+- Ekip durumlarının kanal kodu artık şifreli ayar dosyasından gelir; `RA_MASA_KODU` girmek gerekmez.
+- Depo herkese açık olduğundan kod, kaynak listesi ve takvim görünür kalır.
+
+**Tarama.** `collector/loop.mjs` her kaynağı kendi takvimiyle tarar, yavaş kaynak diğerlerini bekletmez: `"turbo": true` 45 sn, `"fast": true` 2,5 dk, diğerleri 10 dk, Google Haberler aramaları 5 ve 30 dk. Yeni kayıt gelince yalnızca küçük `live.enc` gönderilir; tam liste, arşiv ve takvim 10 dakikada bir yazılır. `collector/collect.mjs` elle tek tur içindir.
+
+**Panel.** GitHub anahtarı girilmişse 10 saniyede, girilmemişse 75 saniyede bir yeni veri sorar. Önemli kayıtlarda toplayıcı ntfy.sh üzerinden "yeni veri var" işareti yollar (yalnızca commit kimliği), panel beklemeden okur. Yeni sürüm yayınlanınca sayfa boşta kendini yeniler (`surum.json`).
+
+**Yerelde denemek**: `VAULT_FILE=/tmp/kasa.json DATA_DIR=/tmp/veri NO_PUSH=1 LOOP_MINUTES=3 node collector/loop.mjs`
