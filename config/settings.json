@@ -59,7 +59,7 @@
       "yönetmelik",
       "kanun teklifi"
     ],
-    "urgentExclude": "depremzede|deprem konut|6 [şs]ubat|tatbikat|yang[ıi]n (tanker|e[ğg]itim|s[öo]nd[üu]rme t[üu]p)|vefat ve ba[şs]sa[ğg]l[ıi][ğg][ıi]|babas[ıi]|annesi|[ŞS]ehitBilgi|SehitBilgi|[şs]ehitli[ğk]|[şs]ehit aile|[şs]ehitleri an"
+    "urgentExclude": "vefat[ıi]n[ıi] .{0,40}([öo][ğg]ren|[üu]z[üu]nt)|depremzede|deprem konut|6 [şs]ubat|tatbikat|yang[ıi]n (tanker|e[ğg]itim|s[öo]nd[üu]rme t[üu]p)|vefat ve ba[şs]sa[ğg]l[ıi][ğg][ıi]|babas[ıi]|annesi|[ŞS]ehitBilgi|SehitBilgi|[şs]ehitli[ğk]|[şs]ehit aile|[şs]ehitleri an"
   },
   "kap": {
     "excludeSubject": "Piyasa Yapıcı|Varant|Sertifika|Yatırım Kuruluşu Varant|Pay Dışında Sermaye Piyasası Aracı|Kupon|İtfa|Borçlanma Aracı|Katılma Pay|Fon Sürekli|Fon Bilgi|Portföy Dağılım|Yatırım Fonu|Fiyat Raporu|Kira Sertifika",

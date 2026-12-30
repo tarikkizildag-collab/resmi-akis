@@ -731,7 +731,8 @@ window.HA = window.HA || { pages: {} };
   async function fetchJ(url) { const r = await fetch(url, { cache: 'no-store' }); if (!r.ok) throw Object.assign(new Error(`${url}: HTTP ${r.status}`), { status: r.status }); return r.json(); }
   async function getJSON(path) {
     if (RAWROOT) {
-      for (const ref of [dataSha, 'data'].filter(Boolean)) {
+      // Sha bilinmiyorsa dal adresi: 5 dk önbellekli iki ayrı adresten sırayla sorulur.
+      for (const ref of dataSha ? [dataSha, 'data'] : (getJSON.alt = !getJSON.alt) ? ['data', 'refs/heads/data'] : ['refs/heads/data', 'data']) {
         try { return await fetchJ(`${RAWROOT}${ref}/public/${path}`); }
         catch (e) { if (e.status === 404 && path.startsWith('status')) throw e; }
       }
@@ -758,10 +759,12 @@ window.HA = window.HA || { pages: {} };
   const JUNK = /^((\S+\s+){0,4}dosyas[ıi]n[ıi]\s+)?indir\.?$/i;
   const tidyTitle = (it) => { if (it.s === 'ajans-iha') it.title = it.title.replace(/\s*[-–—|]?\s*İhlas Haber Ajansı\s*$/, ''); return it; };
   function ingest(latest, initial) {
-    S.generated = latest.generated;
-    S.trends = latest.trends || S.trends;
-    S.health = latest.health || S.health;
-    S.markets = latest.markets || S.markets;
+    if (!S.generated || latest.generated >= S.generated) {
+      S.generated = latest.generated;
+      S.trends = latest.trends || S.trends;
+      S.health = latest.health || S.health;
+      S.markets = latest.markets || S.markets;
+    }
     const added = [];
     for (const it of latest.items || []) if (!S.byId.has(it.id) && !JUNK.test(it.title)) { tidyTitle(it); S.byId.set(it.id, it); if (!initial) added.push(it); }
     S.items = [...S.byId.values()].filter((i) => Date.now() - new Date(i.ts) < (S.cfg.keepHours || 72) * 3600e3 + 3600e3).sort((a, b) => b.ts.localeCompare(a.ts));
@@ -790,11 +793,10 @@ window.HA = window.HA || { pages: {} };
     busy = true;
     try {
       const sha = await headSha(force);
-      if (!initial) {
-        if (sha ? sha === dataSha : (await getJSON('meta.json')).generated === S.generated) { renderStatus(); return 0; }
-      }
       const prevSha = dataSha;
-      dataSha = sha || '';
+      if (!initial && sha && sha === prevSha) { renderStatus(); return 0; }
+      dataSha = sha || ''; // sorgu sınırı dolduysa eski commit'te takılma, dal adresine dön
+      if (!initial && !sha && (await getJSON('meta.json')).generated <= S.generated) { renderStatus(); return 0; }
       if (!initial && (S.pendingSources.length || Date.now() - (loadConfig.at || 0) > 10 * 60e3)) await loadConfig().catch(() => {});
       let data = null;
       if (!initial) { data = await getJSON('live.json').catch(() => null); if (data && data.since > S.generated) data = null; }
