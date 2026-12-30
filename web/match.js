@@ -59,7 +59,7 @@
       c.forEach(([v, n], j) => {
         if (n < least || Math.abs(new Date(own[j].d) - new Date(own[k].d)) > 18 * H || T[j].digest) return;
         let tj = 0; A[j].forEach((w) => { if (!WEAK.has(w)) tj += idf(w); });
-        const r = v / Math.min(tot, tj); if ((r >= sim || (r >= 0.38 && n >= 18)) && (!best || r > best.r)) best = { r, j };
+        const r = v / Math.min(tot, tj); if ((r >= sim || (r >= 0.34 && n >= 18)) && (!best || r > best.r)) best = { r, j };
       });
       sib.set(key, best); return best;
     };
