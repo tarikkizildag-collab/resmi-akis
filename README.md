@@ -179,3 +179,9 @@ Veriler `data` dalında tek bir commit olarak tutulur, geçmiş şişmez. Akış
 **Panel.** GitHub anahtarı girilmişse 10 saniyede, girilmemişse 75 saniyede bir yeni veri sorar. Önemli kayıtlarda toplayıcı ntfy.sh üzerinden "yeni veri var" işareti yollar (yalnızca commit kimliği), panel beklemeden okur. Yeni sürüm yayınlanınca sayfa boşta kendini yeniler (`surum.json`).
 
 **Yerelde denemek**: `VAULT_FILE=/tmp/kasa.json DATA_DIR=/tmp/veri NO_PUSH=1 LOOP_MINUTES=3 node collector/loop.mjs`
+
+## v4.1 (30 Aralık 2026)
+
+- **"Bizde yok" eşleştirmesi** (`web/match.js`, panel ve toplayıcı ortak kullanır): kendi haberlerimizin yalnızca başlığına değil giriş metnine de bakar. Toplayıcı, sitelerimizin haber listesindeki yeni haberlerin sayfasını bir kez okur (`collector/extras.mjs → readIntros`), metnin kendisini değil kelime köklerini saklar. "Yayında" ya da "Pas" denilen gelişme listeden düşer.
+- **Durma uyarısı**: veri 10 dakika ilerlemezse açık panellerde alt şerit ve bildirim çıkar. Tarama mı durdu, bilgisayarın bağlantısı mı koptu ayrımını yapar.
+- Trend eşleşmesinde "Türkiye'den", "İstanbul" gibi her habere uyan başlıklar sayılmaz.

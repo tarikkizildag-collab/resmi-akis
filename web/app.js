@@ -10,8 +10,7 @@ window.HA = window.HA || { pages: {} };
     set(k, v) { try { localStorage.setItem('ra.' + k, JSON.stringify(v)); } catch { /* depolama yok */ } },
   };
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const TRM = { ç: 'c', ğ: 'g', ı: 'i', ö: 'o', ş: 's', ü: 'u', â: 'a', î: 'i', û: 'u' };
-  const norm = (s) => String(s ?? '').toLocaleLowerCase('tr-TR').replace(/[çğıöşüâîû]/g, (c) => TRM[c]).normalize('NFD').replace(/[̀-ͯ]/g, '');
+  const { norm, stems } = window.HA_MATCH; // match.js
   const PRI = ['Normal', 'Önemli', 'Acil'];
   // Veri "data" dalından okunur. Ham dosya sunucusu dal adresini 5 dk önbellekte tutar; commit adresi (sha) ise
   // değişmez ve her zaman tazedir. Panel önce son commit'i sorar, sonra dosyayı o commit'ten alır.
@@ -359,8 +358,6 @@ window.HA = window.HA || { pages: {} };
   }
   // Aynı olay: farklı kaynaklarda benzer başlıklı kayıtlar (8 saat içinde) tek kartta toplanır.
   // Kart en güçlü kaynağı (önce öncelik, sonra resmî kaynak, sonra en erken) öne çıkarır; diğerleri "Ayrıca" satırında.
-  const STOP = new Set('ve ile bir icin olan olarak gibi daha kadar sonra once uzere yapti yapildi etti edildi dedi oldu olmus bunu buna sizin bizim tum ilgili hakkinda iliskin yonelik ancak ayrica karar aciklama acikladi aciklamasi duyuru haber haberi son dakika bugun yarin ocak subat mart nisan mayis hazira temmuz agusto eylul ekim kasim aralik pazart sali carsam persem cuma cumart pazar the and for with from that this after over into says said will have has were been more than amid'.split(' '));
-  const stems = (t) => { const w = new Set(); for (const x of norm(t).split(/[^a-z0-9]+/)) { if (x.length >= 4 && !STOP.has(x)) w.add(/^\d+$/.test(x) ? x : x.slice(0, 6)); else if (/^\d{2,}$/.test(x)) w.add(x); } return w; };
   const evRank = (i) => i.p * 10 + (SRC[i.s]?.group === 'ajans' || i.c === 'ajans' ? 0 : 3) + (i.s === 'x-hesaplar' ? -1 : 0);
   function buildEvents(list) {
     const pool = list.filter((i) => !(i.s === 'kap' || SRC[i.s]?.type === 'kap' || i.c === 'trend' || ['gtrends', 'xtrends', 'wiki'].includes(SRC[i.s]?.type)));
@@ -699,8 +696,8 @@ window.HA = window.HA || { pages: {} };
     const el = $('#status');
     if (!S.generated) { $('#stMain').textContent = 'Veri bekleniyor'; $('#stSub').textContent = ''; el.className = 'status down'; return; }
     const m = (Date.now() - new Date(S.generated)) / 60000;
-    el.className = 'status' + (m > 30 ? ' down' : m > 8 ? ' stale' : '');
-    $('#stMain').textContent = m > 8 ? 'Gecikiyor' : 'Canlı';
+    el.className = 'status' + (stall.kind || m > 30 ? ' down' : m > 8 ? ' stale' : '');
+    $('#stMain').textContent = stall.kind === 'scan' ? 'Durdu' : stall.kind === 'net' ? 'Bağlantı yok' : m > 8 ? 'Gecikiyor' : 'Canlı';
     const nw = S.news?.n && Date.now() - S.news.at < 8500;
     $('#stSub').textContent = nw ? `${S.news.n} yeni kayıt geldi` : ago(S.generated).replace(' önce', '') === 'az' ? 'az önce tarandı' : `${ago(S.generated)} tarandı`;
     el.classList.toggle('news', !!nw);
@@ -844,9 +841,9 @@ window.HA = window.HA || { pages: {} };
     try {
       const sha = await headSha(force);
       const prevSha = dataSha;
-      if (!initial && sha && sha === prevSha) { renderStatus(); return 0; }
+      if (!initial && sha && sha === prevSha) { refresh.ok = Date.now(); refresh.fails = 0; renderStatus(); return 0; }
       dataSha = sha || ''; // sorgu sınırı dolduysa eski commit'te takılma, dal adresine dön
-      if (!initial && !sha && (await getJSON('meta.json')).generated <= S.generated) { renderStatus(); return 0; }
+      if (!initial && !sha && (await getJSON('meta.json')).generated <= S.generated) { refresh.ok = Date.now(); refresh.fails = 0; renderStatus(); return 0; }
       if (!initial && (S.pendingSources.length || Date.now() - (loadConfig.at || 0) > 10 * 60e3)) await loadConfig().catch(() => {});
       // live: son bir saatte gelenler. Açılışta ya da uzun aradan sonra tam liste de alınır.
       let data = await getJSON('live.json').catch((e) => { if (e.auth) throw e; return null; });
@@ -856,17 +853,43 @@ window.HA = window.HA || { pages: {} };
       }
       if (!initial && Date.now() - (refresh.st || 0) > 10 * 60e3) { refresh.st = Date.now(); loadPersistedStatuses(); }
       const added = ingest(data, initial);
+      refresh.ok = Date.now(); refresh.fails = 0;
       if (S.range === 'custom') await loadArchive();
       if (added.length) onNew(added); else renderAll();
       if (initial || Date.now() - (loadSide.at || 0) > 5 * 60e3) loadSide();
       return added.length;
     } catch (e) {
       if (e.auth) { lock(e.message); return 0; }
-      console.warn(e);
+      console.warn(e); refresh.fails = (refresh.fails || 0) + 1;
       if (initial) $('#feed').innerHTML = `<li class="empty"><b>Veri alınamadı</b>İnternet bağlantısını kontrol edin. Panel kendiliğinden yeniden dener.</li>`;
       renderStatus();
       return 0;
-    } finally { busy = false; }
+    } finally { busy = false; checkStall(); }
+  }
+  // Durma uyarısı: veri 10 dakikadır ilerlemiyorsa açık paneller haber verir. Panel düzenli sorup hep aynı kaydı
+  // alıyorsa tarama durmuştur; soramıyorsa sorun bu bilgisayarın bağlantısıdır. Uykudan uyanınca yanlış alarm vermez.
+  const STALL_MIN = 10, stall = { kind: '', told: 0 };
+  function checkStall() {
+    if (!S.generated || !AUTH.user) return;
+    const now = Date.now(), old = now - new Date(S.generated) > STALL_MIN * 60e3;
+    const kind = !old ? '' : now - (refresh.ok || 0) < 3 * 60e3 ? 'scan' : (refresh.fails || 0) >= 3 ? 'net' : stall.kind;
+    const was = stall.kind, bar = $('#stall'); stall.kind = kind;
+    if (kind) {
+      const at = fmtTime(S.generated), canStart = !!LS.get('ghToken', '');
+      const text = kind === 'scan' ? `Tarama durdu, yeni kayıtlar düşmüyor. Son veri: ${at}` : `Bu bilgisayar veriye ulaşamıyor, internet bağlantısını kontrol edin. Son veri: ${at}`;
+      if (bar.hidden || bar.dataset.k !== kind + at + canStart) {
+        bar.dataset.k = kind + at + canStart; bar.hidden = false;
+        bar.innerHTML = `<b>${esc(text)}</b>${kind === 'scan' ? (canStart ? '<button type="button" class="btn" id="stallGo">Taramayı başlat</button>' : '<span>Başlatmak için GitHub anahtarı girilmiş bir panelden “Şimdi tara”ya basın.</span>') : ''}`;
+        $('#stallGo')?.addEventListener('click', () => { $('#stallGo').disabled = true; $('#stallGo').textContent = 'Başlatılıyor'; scan(); });
+      }
+      if (kind !== was || now - stall.told > 30 * 60e3) { stall.told = now; stallNote(kind === 'scan' ? 'Haber Atlası: tarama durdu' : 'Haber Atlası: bağlantı yok', text); }
+    } else if (was) {
+      bar.hidden = true; toast('Veri akışı yeniden başladı'); stallNote('Haber Atlası: akış yeniden başladı', 'Yeni kayıtlar düşmeye devam ediyor.');
+    }
+    if (kind !== was) renderStatus();
+  }
+  function stallNote(title, body) {
+    if (S.notif.enabled && 'Notification' in window && Notification.permission === 'granted') showNote(title, { body, tag: 'ha-durma', renotify: true });
   }
   // Oturum geçersizleşti (kullanıcı kaldırıldı, şifre değişti): ekranı kapat, yeniden giriş iste
   let locking = false;
@@ -1511,7 +1534,7 @@ window.HA = window.HA || { pages: {} };
     await refresh(true);
     connectLive();
     refresh.st = Date.now();
-    beat(() => { const now = Date.now(); if (now - (beat.at || 0) >= (LS.get('ghToken', '') ? 9500 : 39500)) { beat.at = now; refresh(); } });
+    beat(() => { const now = Date.now(); if (now - (beat.at || 0) >= (LS.get('ghToken', '') ? 9500 : 39500)) { beat.at = now; refresh(); } else if (now - (beat.st || 0) > 15e3) { beat.st = now; checkStall(); } });
     checkVersion(); setInterval(checkVersion, 5 * 60e3);
     if (h === 'duvar') HA.wall?.();
     setInterval(renderStatus, 20000);

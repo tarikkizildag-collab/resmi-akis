@@ -13,45 +13,27 @@
   const typing = (sel) => { const a = document.activeElement; return a && a.matches('input,textarea,select') && $(sel)?.contains(a); };
 
   // ============================================================ hesaplar
-  // ---- "Bizde var mı?": başlık + anahtar kelime benzerliği, nadir kelimeler daha ağır basar
+  // ---- "Bizde var mı?": gelişmenin ayırt edici kelimeleri bizim haberin başlığında ve giriş metninde aranır (match.js)
   function buildCov() {
     S.cov = new Map();
-    const own = S.own.items || []; if (!own.length) return;
-    const lim = Date.now() - 50 * H;
+    const O = S.own; if (!(O.items || []).length) return;
+    const lim = new Date(Date.now() - 50 * H).toISOString();
     for (const lang of ['tr', 'en']) {
-      const sites = new Set(S.own.sites.filter((x) => (x.lang || 'tr') === lang).map((x) => x.id));
-      const o = own.filter((i) => sites.has(i.s));
-      const W = o.map((i) => (i._w ||= stems(`${i.t} ${i.k || ''} ${i.u.split('/').pop().replace(/-/g, ' ')}`)));
-      const T = o.map((i) => (i._t ||= stems(i.t)));
-      const pool = S.items.filter((i) => !isKap(i) && !isTrend(i) && EN.has(i.s) === (lang === 'en') && new Date(i.ts) > lim);
-      const df = new Map(), add = (w, n) => df.set(w, (df.get(w) || 0) + n);
-      W.forEach((s) => s.forEach((w) => add(w, 1)));
-      const P = pool.map((i) => (i._w ||= stems(i.title)));
-      P.forEach((s) => s.forEach((w) => add(w, 0.5)));
-      const N = o.length + pool.length / 2, idf = (w) => Math.log(1 + N / (df.get(w) || 1));
-      const TI = T.map((s) => { let t = 0; s.forEach((w) => (t += idf(w))); return t || 1; });
-      const idx = new Map(); W.forEach((s, k) => s.forEach((w) => (idx.get(w) || idx.set(w, []).get(w)).push(k)));
-      pool.forEach((it, n) => {
-        const w = P[n]; if (w.size < 2) return;
-        const sc = new Map(); let tot = 0;
-        w.forEach((x) => { const v = idf(x); tot += v; (idx.get(x) || []).forEach((k) => { const c = sc.get(k) || [0, 0]; c[0] += v; c[1]++; sc.set(k, c); }); });
-        const best = {};
-        sc.forEach(([v, c], k) => {
-          const dt = (new Date(o[k].d) - new Date(it.ts)) / H; if (dt < -6 || dt > 30) return; // çok önce girilmiş haber (beklenti, tanıtım) bu gelişmeyi karşılamaz
-          const r2 = v / tot, r = v / Math.min(tot, TI[k]);
-          if (c < 2 || (c === 2 && r2 < 0.7) || (c === 3 && r2 < 0.55) || r < 0.5 || r2 < 0.36) return;
-          const score = r2 + r / 2; if (!best[o[k].s] || score > best[o[k].s].score) best[o[k].s] = { score, u: o[k].u, t: o[k].t, d: o[k].d };
-        });
-        if (Object.keys(best).length) S.cov.set(it.id, best);
-      });
+      const sites = new Set(O.sites.filter((x) => (x.lang || 'tr') === lang).map((x) => x.id));
+      const own = ((O._by ||= {})[lang] ||= O.items.filter((i) => sites.has(i.s))); // aynı liste: önceki sonuçlar yeniden kullanılır
+      const pool = S.items.filter((i) => i.ts > lim && !isKap(i) && !isTrend(i) && EN.has(i.s) === (lang === 'en'));
+      for (const [id, c] of window.HA_MATCH.cover(pool, own)) S.cov.set(id, c);
     }
   }
+  // Editör "Yayında" ya da "Pas" dediyse gelişme eksik sayılmaz
+  const settled = (s) => s.members.some((m) => ['yayinda', 'pas'].includes(S.statuses.get(m.id)?.s));
   const covOf = (list) => Object.assign({}, ...list.map((i) => S.cov.get(i.id) || {}));
 
   // ---- gelişmeler: olay kümeleri + tek başına önemli kayıtlar
+  const GEO = new Set(MAP.prov.flatMap((p) => [...stems(p[1])]));
   function trendStems() {
     const names = [...(S.trends.xtrends?.list || []).slice(0, 25).map((t) => t.name), ...(S.trends.gtrends || []).slice(0, 15).map((t) => t.name)];
-    return names.map((n) => ({ n, w: [...stems(n.replace(/^#/, '').replace(/([a-zçğıöşü])([A-ZÇĞİÖŞÜ])/g, '$1 $2'))] })).filter((t) => t.w.length && t.w.join('').length >= 5);
+    return names.map((n) => ({ n, w: [...stems(n.replace(/^#/, '').replace(/([a-zçğıöşü])([A-ZÇĞİÖŞÜ])/g, '$1 $2'))] })).filter((t) => t.w.length && t.w.join('').length >= 5 && t.w.some((x) => !window.HA_MATCH.WEAK.has(x) && !GEO.has(x) && !/^\d+$/.test(x))); // “Türkiye'den”, “İstanbul” gibi başlıklar her habere uyar
   }
   const caps = (t) => { const l = t.replace(/[^\p{L}]/gu, ''); return l.length > 12 && [...l].filter((c) => c === c.toLocaleUpperCase('tr-TR')).length / l.length > 0.7; };
   const best = (m, lead) => (!caps(lead.title) && lead.title.length <= 150 ? lead : [...m].filter((i) => !caps(i.title)).sort((a, b) => (a.title.length > 150) - (b.title.length > 150) || evRank(b) - evRank(a))[0] || lead);
@@ -375,7 +357,7 @@
   function gapList(hours, site) {
     if (!(S.own.items || []).length) return [];
     return gapScope(hours).filter((s) => {
-      if (!(s.srcs.length > 1 || s.p >= 1 || s.tr)) return false; // tek kaynaklı sıradan kayıt eksik sayılmaz
+      if (!(s.srcs.length > 1 || s.p >= 1 || s.tr) || settled(s)) return false; // tek kaynaklı sıradan kayıt eksik sayılmaz
       const c = covOf(s.members), lang = storyLang(s);
       return site === 'any' ? !S.own.sites.some((x) => x.lang === lang && c[x.id]) : siteLang(site) === lang && !c[site];
     }).sort((a, b) => b.score - a.score);
@@ -405,7 +387,7 @@
           <div class="seg">${[['all', 'Hepsi'], ['ajans', 'Yerli ajans'], ['resmi', 'Resmî'], ['dunya', 'Dünya']].map(([k, t]) => `<button data-gpk="${k}" class="${GP.kind === k ? 'on' : ''}">${t}</button>`).join('')}</div></div>
         ${own.length ? `<div class="sitebar">${per.map((p) => `<div><b>${esc(p.x.name)}</b><span class="bar" style="--w:${p.n ? Math.round((p.hit / p.n) * 100) : 0}%"></span><small>${p.n ? `${p.n} gelişmeden ${p.hit} tanesi var` : 'bu dönemde karşılaştırılacak gelişme yok'}${p.lag ? `, ortanca ${mins(p.lag)} sonra girilmiş` : ''}. Son 1 saatte ${p.hr} yayın.</small></div>`).join('')}</div>` : ''}
         <ol class="stories">${own.length ? list.slice(0, 80).map((s) => storyHTML(s, true)).join('') || '<li class="empty"><b>Eksik görünmüyor</b>Bu aralıktaki gelişmelerin hepsi için eşleşen bir haberiniz var.</li>' : '<li class="empty"><b>Yayın listesi bekleniyor</b>Sitelerinizin yayın listesi ilk taramada gelir.</li>'}</ol>
-        <p class="hint foot">Eşleştirme başlık ve anahtar kelime benzerliğine göre yapılır; farklı kurulmuş başlıklar gözden kaçabilir. Türkiye Today yalnızca İngilizce kaynaklarla karşılaştırılır.</p>`;
+        <p class="hint foot">Eşleştirme, haberlerinizin başlığına ve giriş metnine bakar; yine de tek tük yanılabilir. “Yayında” ya da “Pas” işaretlenen gelişme listeden çıkar. Türkiye Today yalnızca İngilizce kaynaklarla karşılaştırılır.${S.own.generated ? ` Yayın listelerinizin son okunması: ${fmtTime(S.own.generated)}.` : ''}</p>`;
     },
   };
   $('#bizdeView').addEventListener('click', (e) => {

@@ -1,10 +1,13 @@
 // Akış dışı yardımcı veriler: kendi sitelerimizin yayın listesi ve piyasa şeridi.
 import * as cheerio from 'cheerio';
 import { fetchText, fetchJSON, errMsg } from './http.mjs';
-import { clean, parseDate } from './util.mjs';
+import { clean, parseDate, pool } from './util.mjs';
+import '../web/match.js';
+const { stems } = globalThis.HA_MATCH;
 
 // Kendi sitelerimizin son yayınları ("Bizde var mı?" eşleştirmesi için). Haber siteleri taranmaz; yalnızca
-// ekibin yönettiği üç sitenin Google News haritası / RSS'i okunur.
+// ekibin yönettiği üç sitenin Google News haritası / RSS'i ve bu listedeki kendi haberlerimizin giriş metni okunur.
+// Başlıklarımız ajanstan çok farklı yazıldığı için eşleştirme giriş metnindeki yer, kişi ve kurum adlarına dayanır.
 export async function fetchOwn(sites = [], prev = {}, now = new Date()) {
   const out = { generated: now.toISOString(), sites: [], items: [] };
   const old = Object.groupBy ? Object.groupBy(prev.items || [], (i) => i.s) : {};
@@ -25,12 +28,41 @@ export async function fetchOwn(sites = [], prev = {}, now = new Date()) {
       });
     } catch (e) { err = errMsg(e); }
     if (!rows.length && old[site.id]) rows = old[site.id].filter((i) => now - new Date(i.d) < 50 * 3600e3);
+    // Okunmuş giriş metnini taşı; başlık değiştiyse (haber güncellendi) yeniden okunur
+    const was = new Map((old[site.id] || []).map((i) => [i.u, i]));
+    for (const r of rows) { const o = was.get(r.u); if (o && o.t === r.t) { r.b = o.b; r.x = o.x; } }
     rows.sort((a, b) => b.d.localeCompare(a.d));
     out.items.push(...rows);
     out.sites.push({ id: site.id, name: site.name, short: site.short, lang: site.lang, home: site.home, n: rows.length, err });
     console.log(`  ${err ? '✗' : '◎'} ${site.name.padEnd(18)} ${rows.length} yayın${err ? ' · ' + err : ''}`);
   }
+  await readIntros(out.items);
   return out;
+}
+
+const PER_TURN = 450, LEAD = 700; // turda en çok kaç haber okunur, giriş metninden kaç karakter kullanılır
+async function readIntros(items) {
+  const todo = items.filter((i) => i.b === undefined && (i.x || 0) < 3).sort((a, b) => b.d.localeCompare(a.d)).slice(0, PER_TURN);
+  if (!todo.length) return;
+  const t0 = Date.now(); let ok = 0;
+  await pool(todo, 4, async (i) => {
+    if (Date.now() - t0 > 75e3) return; // kalanlar sonraki turda
+    try {
+      const { text } = await fetchText(i.u, { timeout: 15000, tries: 1 });
+      const $ = cheerio.load(text); let a = null;
+      $('script[type="application/ld+json"]').each((_, el) => {
+        try { const j = JSON.parse($(el).text()); for (const y of Array.isArray(j) ? j : j['@graph'] || [j]) if (/Article/.test(String(y['@type']))) a = y; } catch { /* bozuk blok */ }
+      });
+      const desc = a?.description || $('meta[property="og:description"]').attr('content') || '';
+      const body = String(a?.articleBody || '').replace(/<[^>]+>/g, ' ').slice(0, LEAD);
+      const own = stems(i.t);
+      // Metnin kendisi değil, yalnızca eşleştirmede kullanılan kelime kökleri saklanır
+      i.b = [...stems([desc, body, [].concat(a?.keywords || []).join(' ')].join(' '))].filter((w) => !own.has(w)).join(' ');
+      delete i.x; ok++;
+    } catch { i.x = (i.x || 0) + 1; }
+  });
+  const left = items.filter((i) => i.b === undefined && (i.x || 0) < 3).length;
+  console.log(`  ◎ giriş metni: ${ok}/${todo.length} haber okundu${left ? `, ${left} sırada` : ''} (${Math.round((Date.now() - t0) / 1000)} sn)`);
 }
 
 // Piyasa şeridi (Yahoo Finance herkese açık grafik verisi; borsa verisi gecikmelidir). Panel bunun üstüne
