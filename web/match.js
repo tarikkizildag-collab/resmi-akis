@@ -40,7 +40,7 @@
   /* items: [{id, title, sum, ts}]  own: [{s, t, u, d, k, b}]  (b: giriş metninin kelimeleri)
      Dönen: Map(id → { siteId: {u, t, d, score} }) */
   function prepare(own) {
-    const T = own.map((o) => roots(o.t));
+    const T = own.map((o) => { const r = roots(o.t); r.digest = (String(o.t).match(/\.\.\.|…/g) || []).length > 1; return r; });
     const A = own.map((o) => roots(`${o.t} ${o.k || ''} ${String(o.u || '').split('/').pop().replace(/-/g, ' ')} ${o.b || ''}`));
     const df = new Map(), idx = new Map();
     A.forEach((s, k) => s.forEach((w) => { df.set(w, (df.get(w) || 0) + 1); (idx.get(w) || idx.set(w, []).get(w)).push(k); }));
@@ -70,6 +70,7 @@
       if (!pt && strong < minStrong) return; // "Vefat ve başsağlığı", "Otomobil ile tır çarpıştı": hangi olay olduğu belli değil
       const best = {}; let near = null;
       hit.forEach((_, k) => {
+        if (T[k].digest) return; // gün özeti: birçok konuyu tek cümleyle anar, tek bir gelişmeyi karşılamaz
         const dt = (new Date(own[k].d) - new Date(it.ts)) / H; if (dt < -8 || dt > 30) return;
         let v = 0, c = 0, g = 0;
         w.forEach((x) => { if (!A[k].has(x)) return; const y = idf(x); v += T[k].has(x) ? y : y * inBody; c++; if (!WEAK.has(x)) g += y; });
