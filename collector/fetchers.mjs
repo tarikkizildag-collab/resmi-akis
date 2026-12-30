@@ -506,17 +506,19 @@ export function isGenericTitle(t = '') {
   if (GENERIC_RE.test(x.toLocaleLowerCase('tr-TR'))) return true;
   return x.length <= 32 && x === x.toLocaleUpperCase('tr-TR') && /[A-ZÇĞİÖŞÜ]{3}/.test(x) && x.split(/\s+/).length <= 4;
 }
+export const COOKIE_RE = /[çc]erez|cookie|kvkk|ki[şs]isel veri|copyright|t[üu]m haklar[ıi]/i;
 export async function enrichPage(url, orig) {
   const { text } = await fetchText(url, { timeout: 12000 });
   const $ = cheerio.load(text);
+  $('script,style,nav,header,footer,[class*=cookie i],[id*=cookie i],[class*=cerez i],[id*=cerez i],[id*=kvkk i],[class*=modal i]').remove();
   const site = clean($('meta[property="og:site_name"]').attr('content'));
   const strip = (t) => clean(t).replace(/\s*[|–—-]\s*[^|–—-]{2,60}$/, (m) => (site && m.includes(site)) || /bakanl|başkanl|valili|belediye|kurum|müdürlü|tff|federasyon/i.test(m) ? '' : m).trim();
-  const same = (t) => !t || norm(t) === norm(orig) || isGenericTitle(t) || (site && norm(t) === norm(site));
+  const same = (t) => !t || (norm(t).includes(norm(orig)) && norm(t).length - norm(orig).length < 40) || isGenericTitle(t) || (site && norm(t) === norm(site));
   const cands = [$('meta[property="og:title"]').attr('content'), $('h1').first().text(), $('h2').first().text(), $('title').first().text()].map((t) => strip(t || ''));
-  let picked = cands.find((t) => !same(t) && t.length >= 12);
+  let picked = cands.find((t) => !same(t) && t.length >= 12 && !COOKIE_RE.test(t));
   const desc = clean($('meta[name="description"]').attr('content') || $('meta[property="og:description"]').attr('content') || '');
-  const para = $('article p, .content p, .news-detail p, .haber-detay p, main p, p').map((_, p) => clean($(p).text())).get().find((t) => t.length >= 60 && !/çerez|cookie|kvkk|copyright|tüm hakları/i.test(t)) || '';
-  const goodDesc = desc.length >= 40 && !same(desc) ? desc : '';
+  const para = $('.icerik, article p, .content p, .news-detail p, .haber-detay p, main p, p').map((_, p) => clean($(p).text())).get().find((t) => t.length >= 60 && !COOKIE_RE.test(t.slice(0, 400))) || '';
+  const goodDesc = desc.length >= 40 && !same(desc) && !COOKIE_RE.test(desc) ? desc : '';
   if (!picked) picked = truncate((goodDesc || para).replace(/\s+/g, ' '), 160);
   if (!picked) return null;
   const head = (t) => t.slice(0, 40);

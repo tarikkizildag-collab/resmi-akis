@@ -5,7 +5,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { FETCHERS, isGenericTitle, enrichPage } from './fetchers.mjs';
+import { FETCHERS, isGenericTitle, enrichPage, COOKIE_RE } from './fetchers.mjs';
 import { errMsg } from './http.mjs';
 import { hash, makeMatcher, istanbulDay, pool } from './util.mjs';
 import { sendNotifications, sendShiftDigest, shiftSlot } from './notify.mjs';
@@ -171,9 +171,15 @@ const merged = [...added, ...latest.items]
   .filter((i) => now - new Date(i.ts) < keepFor(i) && pubOk(i))
   .sort((a, b) => b.ts.localeCompare(a.ts))
   .slice(0, settings.maxItemsInLatest ?? 4000);
-// Eski kayıtlarda başlığa yapışık kalan saat ("09:41Yılbaşı…") temizlenir
 for (const i of merged) if (i.p === 2 && (i.c === 'trend' || urgentSkip?.test(i.title) || (SRCMAP[i.s] && (SRCMAP[i.s].pri || 0) < 2 && !urgentMatch(i.title)))) i.p = 1; // eski kayıtlarda gereksiz "acil"
+// Başlığına çerez uyarısı karışmış eski kayıtları sayfasından yeniden oku
+for (const i of merged.filter((x) => / — /.test(x.title) && /[çc]erez|cookie/i.test(x.title)).slice(0, 8)) {
+  const base = i.title.split(' — ')[0];
+  try { const e = await enrichPage(i.url, base); i.title = e?.title || base; i.sum = e?.summary || ''; } catch { i.title = base; }
+  if (COOKIE_RE.test(i.sum || '')) i.sum = '';
+}
 for (const i of merged) { const b = SRCMAP[i.s]?.breaking; if (b && i.p === 1 && !new RegExp(b, 'iu').test(i.title)) i.p = 0; }
+// Eski kayıtlarda başlığa yapışık kalan saat ("09:41Yılbaşı…") temizlenir
 for (const i of merged) i.title = i.title.replace(/^([01]?\d|2[0-3]):[0-5]\d(?=[\p{L}"'“‘])/u, '');
 
 console.log(`■ ${added.length} yeni öğe · akışta toplam ${merged.length}`);
