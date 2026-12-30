@@ -11,52 +11,81 @@
   const stem = (x) => (/^\d+$/.test(x) ? x : x.slice(0, 6));
   const stems = (t) => { const w = new Set(); for (const x of norm(t).split(/[^a-z0-9]+/)) { if (x.length >= 4 && !STOP.has(x)) w.add(stem(x)); else if (/^\d{2,}$/.test(x)) w.add(x); } return w; };
 
+  // Eşleştirme kökleri: Türkçe ekler için ilk 5 harf ("iddiaya", "iddialar", "iddiası" → "iddia"); ayrıca F-16, S-400
+  // gibi adlar ve DMM, SPK, TFF gibi üç harfli kısaltmalar da korunur.
+  const STOP5 = new Set([...STOP].map((x) => x.slice(0, 5)));
+  const roots = (t) => {
+    const w = new Set(), raw = String(t ?? '');
+    for (const m of raw.matchAll(/(?<![\p{L}\d])(\p{Lu}{1,3})-?(\d{2,4})(?!\d)/gu)) w.add(norm(m[1]) + m[2]);
+    for (const m of raw.matchAll(/(?<![\p{L}\d])\p{Lu}{3}(?![\p{L}\d])/gu)) w.add(norm(m[0]));
+    for (const x of norm(raw).split(/[^a-z0-9]+/)) { if (/^\d+$/.test(x)) { if (x.length >= 2) w.add(x); } else if (x.length >= 4 && !STOP.has(x) && !STOP5.has(x.slice(0, 5))) w.add(x.slice(0, 5)); }
+    return w;
+  };
+
   // Tek başına bir haberi tanımlamayan kurum/şablon kelimeleri: "T.C. Millî Savunma Bakanlığı", "2027 yılı mesajı"
-  const WEAK = new Set([...stems('bakanlığı bakanı bakan başkanı başkanlığı genel müdürlüğü müdürü cumhurbaşkanı cumhurbaşkanlığı türkiye türk millî valilik valiliği vali belediye belediyesi büyükşehir basın yeni yıl yılı mesajı mesaj toplantı toplantısı görüştü kapsamında dolayısıyla gerçekleştirildi düzenlendi yönetmelik yönetmeliği yönetmelikler tebliğ tebliğler tebliği sayılı ilişkin değişiklik yapılmasına uyarınca hayatını kaybetti gözaltı tutuklandı yaralı kişi nedeniyle tedbirleri kanun kanunu uygulanacak verilecek idari para cezalarına ücret tarifesi hakkında yönelik milyon milyar yüzde yıllık günlük'), '2025', '2026', '2027', '2028', '30', '31']);
-  const H = 3600e3;
+  const WEAK = new Set([...roots('bakanlığı bakanı bakan başkanı başkanlığı genel müdürlüğü müdürü cumhurbaşkanı cumhurbaşkanlığı türkiye türk millî valilik valiliği vali belediye belediyesi büyükşehir basın yeni yıl yılı mesajı mesaj toplantı toplantısı görüştü kapsamında dolayısıyla gerçekleştirildi düzenlendi yönetmelik yönetmeliği yönetmelikler tebliğ tebliğler tebliği sayılı ilişkin değişiklik yapılmasına uyarınca hayatını kaybetti gözaltı tutuklandı yaralı kişi nedeniyle tedbirleri kanun kanunu uygulanacak verilecek idari para cezalarına ücret tarifesi hakkında yönelik milyon milyar yüzde yıllık günlük MSB MEB EGM TFF ABD'), '2025', '2026', '2027', '2028', '30', '31']);
+  const H = 3600e3, isWeak = (x) => WEAK.has(x) || WEAK.has(x.slice(0, 5));
+
+  // Başlıktaki özel adlar (yer, kişi, kurum): cümle başındaki kelime ancak kesme işareti alıyorsa sayılır.
+  // Tamamı büyük harfli ya da her kelimesi büyük başlayan başlıklarda ayırt edilemez, null döner.
+  function names(title) {
+    const w = String(title || '').split(/[\s"“”()«»,:;!?…/–—-]+/).filter(Boolean), up = (x) => /^[‘'’]?\p{Lu}/u.test(x);
+    const long = w.filter((x) => x.replace(/[^\p{L}]/gu, '').length >= 4);
+    if (long.length > 3 && long.filter(up).length / long.length > 0.7) return null;
+    const out = new Set();
+    w.forEach((x, k) => { if (up(x) && (k > 0 || /['’‘`]/.test(x.slice(1)))) for (const y of roots(x.replace(/^[‘'’]/, '').split(/['’‘`]/)[0])) if (!WEAK.has(y)) out.add(y); });
+    return out;
+  }
 
   /* items: [{id, title, sum, ts}]  own: [{s, t, u, d, k, b}]  (b: giriş metninin kelimeleri)
      Dönen: Map(id → { siteId: {u, t, d, score} }) */
   function prepare(own) {
-    const T = own.map((o) => stems(o.t));
-    const A = own.map((o) => stems(`${o.t} ${o.k || ''} ${String(o.u || '').split('/').pop().replace(/-/g, ' ')} ${o.b || ''}`));
+    const T = own.map((o) => roots(o.t));
+    const A = own.map((o) => roots(`${o.t} ${o.k || ''} ${String(o.u || '').split('/').pop().replace(/-/g, ' ')} ${o.b || ''}`));
     const df = new Map(), idx = new Map();
     A.forEach((s, k) => s.forEach((w) => { df.set(w, (df.get(w) || 0) + 1); (idx.get(w) || idx.set(w, []).get(w)).push(k); }));
     const N = own.length, idf = (w) => Math.log(1 + N / ((df.get(w) || 0) + 0.5)) * (WEAK.has(w) ? 0.45 : 1);
     const TI = T.map((s) => { let t = 0; s.forEach((w) => { t += idf(w); }); return t || 1; });
     // Aday aramada her habere giren kelimeler atlanır (hız); puanda yine sayılırlar
-    return { T, A, idx, idf, TI, rare: (w) => !WEAK.has(w) && (df.get(w) || 0) <= Math.max(12, N * 0.06), done: new Map() };
+    return { T, A, idx, idf, TI, near: new Map(), rare: (w) => !WEAK.has(w) && (df.get(w) || 0) <= Math.max(12, N * 0.06), done: new Map() };
   }
   let memo = new WeakMap(); // own listesi değişmedikçe yalnızca yeni kayıtlar hesaplanır
   function cover(items, own, opt = {}) {
-    const out = new Map();
+    const out = new Map(); // out.near: eşik altında kalan en yakın haberimiz ("benzer olabilir")
+    out.near = new Map();
     if (!own.length) return out;
-    const { base = 0.55, short = 0.1, rev = 0.2, inBody = 0.9, info = 7 } = opt;
+    const { base = 0.55, short = 0.1, rev = 0.2, inBody = 0.9, info = 7, nameMin = 0.6, noName = 0.1, minStrong = 3 } = opt;
     let X = memo.get(own);
     if (!X) memo.set(own, (X = prepare(own)));
     const { T, A, idx, idf, TI, rare, done } = X;
+    out.near = X.near;
     items.forEach((it) => {
       if (done.has(it.id)) { const c = done.get(it.id); if (c) out.set(it.id, c); return; }
       done.set(it.id, null);
-      const w = stems(it.title), sm = stems(String(it.sum || '').slice(0, 260)); if (w.size < 2) return;
+      const w = roots(it.title), sm = roots(String(it.sum || '').slice(0, 260)); if (w.size < 2) return;
       let tot = 0, strong = 0; const hit = new Map();
       w.forEach((x) => { const v = idf(x); tot += v; if (!WEAK.has(x)) strong++; if (rare(x)) (idx.get(x) || []).forEach((k) => hit.set(k, 1)); });
       if (strong < 2) return; // başlık yalnızca kurum adı ya da kalıp
-      const best = {};
+      const P = names(it.title); let pt = 0; P?.forEach((x) => { pt += idf(x); });
+      if (!pt && strong < minStrong) return; // "Vefat ve başsağlığı", "Otomobil ile tır çarpıştı": hangi olay olduğu belli değil
+      const best = {}; let near = null;
       hit.forEach((_, k) => {
         const dt = (new Date(own[k].d) - new Date(it.ts)) / H; if (dt < -8 || dt > 30) return;
         let v = 0, c = 0, g = 0;
         w.forEach((x) => { if (!A[k].has(x)) return; const y = idf(x); v += T[k].has(x) ? y : y * inBody; c++; if (!WEAK.has(x)) g += y; });
-        if (c < 2 || g < info) return;
+        if (c < 2) return;
+        // Başlıktaki adların en az yarısı bizim haberde geçmeli: "Bursa'da silahlı kavga" ile "Erzurum'da kavga" aynı haber değildir
+        if (pt) { let ph = 0; P.forEach((x) => { if (A[k].has(x)) ph += idf(x); }); if (ph / pt < nameMin) return; }
         let back = 0; T[k].forEach((x) => { if (w.has(x) || sm.has(x)) back += idf(x); });
-        const r = v / tot, need = base + short * Math.max(0, 6 - strong) / 4, score = r + rev * (back / TI[k]);
-        if (score < need) return;
+        const r = v / tot, need = base + short * Math.max(0, 6 - strong) / 4 + (pt ? 0 : noName), score = r + rev * (back / TI[k]);
+        if (score < need || (g < info && !(r >= 0.8 && g >= 5))) { if (score > 0.42 && (!near || score > near.score)) near = { score, s: own[k].s, u: own[k].u, t: own[k].t, d: own[k].d }; return; }
         if (!best[own[k].s] || score > best[own[k].s].score) best[own[k].s] = { score, u: own[k].u, t: own[k].t, d: own[k].d };
       });
       if (Object.keys(best).length) { out.set(it.id, best); done.set(it.id, best); }
+      else if (near) X.near.set(it.id, near);
     });
     return out;
   }
 
-  root.HA_MATCH = { norm, stems, STOP, WEAK, cover };
+  root.HA_MATCH = { norm, stems, roots, STOP, isWeak, names, cover };
 })(globalThis);

@@ -15,14 +15,16 @@
   // ============================================================ hesaplar
   // ---- "Bizde var mı?": gelişmenin ayırt edici kelimeleri bizim haberin başlığında ve giriş metninde aranır (match.js)
   function buildCov() {
-    S.cov = new Map();
+    S.cov = new Map(); S.near = new Map();
     const O = S.own; if (!(O.items || []).length) return;
     const lim = new Date(Date.now() - 50 * H).toISOString();
     for (const lang of ['tr', 'en']) {
       const sites = new Set(O.sites.filter((x) => (x.lang || 'tr') === lang).map((x) => x.id));
       const own = ((O._by ||= {})[lang] ||= O.items.filter((i) => sites.has(i.s))); // aynı liste: önceki sonuçlar yeniden kullanılır
       const pool = S.items.filter((i) => i.ts > lim && !isKap(i) && !isTrend(i) && EN.has(i.s) === (lang === 'en'));
-      for (const [id, c] of window.HA_MATCH.cover(pool, own)) S.cov.set(id, c);
+      const r = window.HA_MATCH.cover(pool, own);
+      for (const [id, c] of r) S.cov.set(id, c);
+      for (const i of pool) { const n = r.near.get(i.id); if (n) S.near.set(i.id, n); }
     }
   }
   // Editör "Yayında" ya da "Pas" dediyse gelişme eksik sayılmaz
@@ -33,7 +35,7 @@
   const GEO = new Set(MAP.prov.flatMap((p) => [...stems(p[1])]));
   function trendStems() {
     const names = [...(S.trends.xtrends?.list || []).slice(0, 25).map((t) => t.name), ...(S.trends.gtrends || []).slice(0, 15).map((t) => t.name)];
-    return names.map((n) => ({ n, w: [...stems(n.replace(/^#/, '').replace(/([a-zçğıöşü])([A-ZÇĞİÖŞÜ])/g, '$1 $2'))] })).filter((t) => t.w.length && t.w.join('').length >= 5 && t.w.some((x) => !window.HA_MATCH.WEAK.has(x) && !GEO.has(x) && !/^\d+$/.test(x))); // “Türkiye'den”, “İstanbul” gibi başlıklar her habere uyar
+    return names.map((n) => ({ n, w: [...stems(n.replace(/^#/, '').replace(/([a-zçğıöşü])([A-ZÇĞİÖŞÜ])/g, '$1 $2'))] })).filter((t) => t.w.length && t.w.join('').length >= 5 && t.w.some((x) => !window.HA_MATCH.isWeak(x) && !GEO.has(x) && !/^\d+$/.test(x))); // “Türkiye'den”, “İstanbul” gibi başlıklar her habere uyar
   }
   const caps = (t) => { const l = t.replace(/[^\p{L}]/gu, ''); return l.length > 12 && [...l].filter((c) => c === c.toLocaleUpperCase('tr-TR')).length / l.length > 0.7; };
   const best = (m, lead) => (!caps(lead.title) && lead.title.length <= 150 ? lead : [...m].filter((i) => !caps(i.title)).sort((a, b) => (a.title.length > 150) - (b.title.length > 150) || evRank(b) - evRank(a))[0] || lead);
@@ -364,11 +366,16 @@
   }
   const srcLine = (s) => { const n = s.srcs.map((x) => src(x).name || x); return n.length > 4 ? `${n.slice(0, 3).join(', ')} ve ${n.length - 3} kaynak daha` : n.join(', '); };
   const covChips = (s) => { const c = covOf(s.members), lang = storyLang(s); return `<span class="cchips">${S.own.sites.filter((x) => x.lang === lang || c[x.id]).map((x) => c[x.id] ? `<a class="yes" href="${esc(c[x.id].u)}" target="_blank" rel="noopener" title="${esc(c[x.id].t)}">${esc(x.short)} ${tmD(c[x.id].d)}</a>` : `<span class="no" title="${esc(x.name)}: eşleşen haber bulunamadı">${esc(x.short)}</span>`).join('')}</span>`; };
-  function storyHTML(s, big) {
+  // Emin olunamayan en yakın haberimiz: karar editörün
+  function nearLine(s) {
+    const c = covOf(s.members), n = s.members.map((m) => S.near.get(m.id)).filter((x) => x && !c[x.s]).sort((a, b) => b.score - a.score)[0];
+    return n ? `<div class="also"><span>Benzer olabilir:</span> <a href="${esc(n.u)}" target="_blank" rel="noopener">${esc(S.own.sites.find((x) => x.id === n.s)?.short || '')} ${esc(n.t.length > 90 ? n.t.slice(0, 88) + '…' : n.t)} <time>${tmD(n.d)}</time></a></div>` : '';
+  }
+  function storyHTML(s, big, near) {
     const i = s.lead, bars = Array(12).fill(0); s.members.forEach((m) => { const h = Math.floor((Date.now() - new Date(m.ts)) / H); if (h < 12) bars[11 - h]++; });
     return `<li class="story ${big ? 'big' : ''} p${s.p}${s.members.some((m) => S.arrived.has(m.id)) ? ' arrive' : ''}" data-id="${esc(i.id)}"><div class="sh"><a class="ttl" href="${esc(i.url)}" target="_blank" rel="noopener" data-act="open">${esc(i.title)}</a>
       <div class="smeta">${s.p === 2 ? '<span class="flag p2">ACİL</span>' : ''}${s.srcs.length > 1 ? `<b>${s.srcs.length} kaynak</b>` : ''}<span>${esc(srcLine(s))}</span><span>${s.members.length > 1 ? `ilk ${fmtTime(s.first)}, son ${ago(s.ts)}` : ago(s.ts)}</span>${s.tr ? `<span class="trd" title="Trendlerde">Trend: ${esc(s.tr)}</span>` : ''}${statusBadge(i.id)}</div>
-      ${s.members.length > 1 && big ? `<div class="also">${s.members.filter((m) => m.id !== i.id).slice(-4).map((m) => `<a href="${esc(m.url)}" target="_blank" rel="noopener" title="${esc(m.title)}">${esc(nm(m))} <time>${fmtTime(m.ts)}</time></a>`).join('')}</div>` : ''}</div>
+      ${s.members.length > 1 && big ? `<div class="also">${s.members.filter((m) => m.id !== i.id).slice(-4).map((m) => `<a href="${esc(m.url)}" target="_blank" rel="noopener" title="${esc(m.title)}">${esc(nm(m))} <time>${fmtTime(m.ts)}</time></a>`).join('')}</div>` : ''}${near ? nearLine(s) : ''}</div>
       <div class="sr">${covChips(s)}<span class="sbtns"><button type="button" class="mini" data-act="st" data-st="alindi">Al</button><button type="button" class="mini" data-act="dosya">Dosya</button><button type="button" class="mini" data-act="atolye">Başlık</button><button type="button" class="mini" data-act="dogrula">Doğrula</button></span></div></li>`;
   }
   HA.pages.bizde = {
@@ -386,8 +393,8 @@
           <div class="seg"><button data-gps="any" class="${GP.site === 'any' ? 'on' : ''}">Hiçbirinde yok</button>${S.own.sites.map((x) => `<button data-gps="${x.id}" class="${GP.site === x.id ? 'on' : ''}">${esc(x.short)}’de yok</button>`).join('')}</div>
           <div class="seg">${[['all', 'Hepsi'], ['ajans', 'Yerli ajans'], ['resmi', 'Resmî'], ['dunya', 'Dünya']].map(([k, t]) => `<button data-gpk="${k}" class="${GP.kind === k ? 'on' : ''}">${t}</button>`).join('')}</div></div>
         ${own.length ? `<div class="sitebar">${per.map((p) => `<div><b>${esc(p.x.name)}</b><span class="bar" style="--w:${p.n ? Math.round((p.hit / p.n) * 100) : 0}%"></span><small>${p.n ? `${p.n} gelişmeden ${p.hit} tanesi var` : 'bu dönemde karşılaştırılacak gelişme yok'}${p.lag ? `, ortanca ${mins(p.lag)} sonra girilmiş` : ''}. Son 1 saatte ${p.hr} yayın.</small></div>`).join('')}</div>` : ''}
-        <ol class="stories">${own.length ? list.slice(0, 80).map((s) => storyHTML(s, true)).join('') || '<li class="empty"><b>Eksik görünmüyor</b>Bu aralıktaki gelişmelerin hepsi için eşleşen bir haberiniz var.</li>' : '<li class="empty"><b>Yayın listesi bekleniyor</b>Sitelerinizin yayın listesi ilk taramada gelir.</li>'}</ol>
-        <p class="hint foot">Eşleştirme, haberlerinizin başlığına ve giriş metnine bakar; yine de tek tük yanılabilir. “Yayında” ya da “Pas” işaretlenen gelişme listeden çıkar. Türkiye Today yalnızca İngilizce kaynaklarla karşılaştırılır.${S.own.generated ? ` Yayın listelerinizin son okunması: ${fmtTime(S.own.generated)}.` : ''}</p>`;
+        <ol class="stories">${own.length ? list.slice(0, 80).map((s) => storyHTML(s, true, true)).join('') || '<li class="empty"><b>Eksik görünmüyor</b>Bu aralıktaki gelişmelerin hepsi için eşleşen bir haberiniz var.</li>' : '<li class="empty"><b>Yayın listesi bekleniyor</b>Sitelerinizin yayın listesi ilk taramada gelir.</li>'}</ol>
+        <p class="hint foot">Eşleştirme, haberlerinizin başlığına ve giriş metnine bakar; yine de yanılabilir. Emin olunamayan yakın haberler “Benzer olabilir” diye gösterilir. “Yayında” ya da “Pas” işaretlenen gelişme listeden çıkar. Türkiye Today yalnızca İngilizce kaynaklarla karşılaştırılır.${S.own.generated ? ` Yayın listelerinizin son okunması: ${fmtTime(S.own.generated)}.` : ''}</p>`;
     },
   };
   $('#bizdeView').addEventListener('click', (e) => {

@@ -3,7 +3,7 @@ import * as cheerio from 'cheerio';
 import { fetchText, fetchJSON, errMsg } from './http.mjs';
 import { clean, parseDate, pool } from './util.mjs';
 import '../web/match.js';
-const { stems } = globalThis.HA_MATCH;
+const { roots } = globalThis.HA_MATCH;
 
 // Kendi sitelerimizin son yayınları ("Bizde var mı?" eşleştirmesi için). Haber siteleri taranmaz; yalnızca
 // ekibin yönettiği üç sitenin Google News haritası / RSS'i ve bu listedeki kendi haberlerimizin giriş metni okunur.
@@ -30,7 +30,7 @@ export async function fetchOwn(sites = [], prev = {}, now = new Date()) {
     if (!rows.length && old[site.id]) rows = old[site.id].filter((i) => now - new Date(i.d) < 50 * 3600e3);
     // Okunmuş giriş metnini taşı; başlık değiştiyse (haber güncellendi) yeniden okunur
     const was = new Map((old[site.id] || []).map((i) => [i.u, i]));
-    for (const r of rows) { const o = was.get(r.u); if (o && o.t === r.t) { r.b = o.b; r.x = o.x; } }
+    for (const r of rows) { const o = was.get(r.u); if (o && o.t === r.t && o.v === 2) { r.b = o.b; r.x = o.x; r.v = 2; } }
     rows.sort((a, b) => b.d.localeCompare(a.d));
     out.items.push(...rows);
     out.sites.push({ id: site.id, name: site.name, short: site.short, lang: site.lang, home: site.home, n: rows.length, err });
@@ -55,10 +55,10 @@ async function readIntros(items) {
       });
       const desc = a?.description || $('meta[property="og:description"]').attr('content') || '';
       const body = String(a?.articleBody || '').replace(/<[^>]+>/g, ' ').slice(0, LEAD);
-      const own = stems(i.t);
+      const own = roots(i.t);
       // Metnin kendisi değil, yalnızca eşleştirmede kullanılan kelime kökleri saklanır
-      i.b = [...stems([desc, body, [].concat(a?.keywords || []).join(' ')].join(' '))].filter((w) => !own.has(w)).join(' ');
-      delete i.x; ok++;
+      i.b = [...roots([desc, body, [].concat(a?.keywords || []).join(' ')].join(' '))].filter((w) => !own.has(w)).join(' ');
+      i.v = 2; delete i.x; ok++; // v: kök biçiminin sürümü
     } catch { i.x = (i.x || 0) + 1; }
   });
   const left = items.filter((i) => i.b === undefined && (i.x || 0) < 3).length;
